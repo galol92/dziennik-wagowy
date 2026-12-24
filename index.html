@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17263a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><title>Dziennik wagi</title><style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17263a;--mute:#5d6b7c;--tape:#f4c430;--line:#d5dbe3;--blue:#1d5fa7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+header{display:flex;gap:8px;padding:12px;background:var(--ink)}header select{flex:1}
+main{padding:12px 12px 80px;max-width:560px;margin:auto}
+section{background:var(--card);border-radius:10px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 10px}.big{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums}
+.tape{position:relative;height:34px;border-radius:4px;margin:8px 0;background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 5%) bottom/100% 10px no-repeat,var(--tape)}
+.tape i{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:#c0262d}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mute{color:var(--mute);font-size:14px}
+input,select,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+label{display:block;margin-bottom:8px;font-size:14px}label input,label select{width:100%}
+button{background:var(--blue);border-color:var(--blue);color:#fff}button.alt{background:#fff;color:var(--blue)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;background:none;border:0;color:var(--mute);border-radius:0;padding:16px 2px}
+nav button.on{color:var(--ink);font-weight:700;box-shadow:inset 0 4px var(--tape)}
+svg{width:100%;height:auto}[hidden]{display:none}
+</style></head><body>
+<header><select id="who" aria-label="Profil"></select></header>
+<main>
+<div id="t0"></div>
+<div id="t1" hidden><section><h2>Pomiar</h2><div class="grid">
+<label>Data<input type="date" id="data"></label><label>Godzina<input type="time" id="czas" step="1"></label></div>
+<label>Waga (kg)<input id="waga" inputmode="decimal"></label><label>Uwaga<input id="uwaga"></label>
+<details><summary>Obwody (cm)</summary><div class="grid" id="obw"></div></details>
+<p><button id="save">Zapisz pomiar</button></p></section></div>
+<div id="t2" hidden><section><h2>Wykres</h2><div class="grid">
+<select id="metric"></select><select id="range"><option value="90">3 miesiące</option><option value="365">rok</option><option value="0" selected>wszystko</option></select></div>
+<div id="chart"></div></section><section><h2>Historia</h2><div id="hist"></div></section></div>
+<div id="t3" hidden><section><h2>Profil i cel</h2><div id="form"></div>
+<button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
+<section><h2>Ustawienia</h2><label>Profil domyślny<select id="def"></select></label>
+<label>Import historii (CSV)<input type="file" id="csv" accept=".csv,text/csv"></label>
+<p class="mute">Import trafia do profilu wybranego na górze.</p><p><button id="export">Zapisz kopię (CSV)</button></p><button class="alt" id="pdel">Usuń ten profil</button></section></div>
+</main><nav></nav>
+<script>
+let S,cur,old='',tab=0,fresh=false;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=s=>parseFloat(String(s).replace(',','.'));
+const f=(x,d=1)=>isFinite(x)?x.toFixed(d).replace('.',','):'–';
+const day=s=>Date.parse(s+'T00:00:00Z')/864e5;
+const iso=d=>new Date(d*864e5).toISOString().slice(0,10);
+const today=()=>{const d=new Date();return iso(day(d.getFullYear()+'-01-01')+Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(d.getFullYear(),0,1))/864e5))};
+const me=()=>S.prof.find(p=>p.id===cur);
+const list=()=>S.pom.filter(m=>m.profil===cur).sort((a,b)=>(a.data+a.czas).localeCompare(b.data+b.czas));
+const bmi=w=>w/Math.pow(num(me().wzrost)/100,2);
+const fat=m=>1.2*bmi(num(m.waga))+0.23*(+m.data.slice(0,4)-me().rok)-(me().plec==='M'?16.2:5.4);
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+
+const OBW=['Szyja','Ramiona','Klatka piersiowa','Biust','Pod biustem','Bicep (P)','Bicep (L)','Przedramię (P)','Przedramię (L)','Talia','Brzuch','Biodra','Pośladki','Udo (P)','Udo (L)','Łydka (P)','Łydka (L)'];
+const KEY='dziennik-wagi';
+function call(action,d,done){
+  try{
+    const db=JSON.parse(localStorage.getItem(KEY)||'{"prof":[],"pom":[],"def":""}');
+    const key=m=>[m.profil,m.data,m.czas].join('|');let active=null;
+    if(action==='profile'){if(!d.id){d.id=Date.now().toString(36);active=d.id}db.prof=db.prof.filter(p=>p.id!==d.id).concat(d)}
+    else if(action==='delProfile'){db.prof=db.prof.filter(p=>p.id!==d);db.pom=db.pom.filter(m=>m.profil!==d)}
+    else if(action==='default')db.def=d;
+    else if(action==='save'){db.pom=db.pom.filter(m=>![d.old,key(d.m)].includes(key(m))).concat(d.m)}
+    else if(action==='del')db.pom=db.pom.filter(m=>key(m)!==d);
+    else if(action==='import'){const map=new Map(db.pom.map(m=>[key(m),m]));d.forEach(m=>map.set(key(m),m));db.pom=[...map.values()]}
+    if(action!=='load')localStorage.setItem(KEY,JSON.stringify(db));
+    S=Object.assign(db,{obw:OBW});if(active)cur=active;
+    if(!me())cur=(S.prof.find(p=>p.id===S.def)||S.prof[0]||{}).id;
+    render();done&&done();
+  }catch(e){alert('Nie udało się zapisać lub odczytać danych: '+e.message)}
+}
+function slope(a){ // kg/dzień, regresja liniowa
+  if(a.length<2)return NaN;
+  const x=a.map(m=>day(m.data)),y=a.map(m=>num(m.waga)),n=a.length,
+  mx=x.reduce((s,v)=>s+v)/n,my=y.reduce((s,v)=>s+v)/n;
+  let u=0,d=0;x.forEach((v,i)=>{u+=(v-mx)*(y[i]-my);d+=(v-mx)**2});return d?u/d:NaN;
+}
+function home(){
+  const p=me(),a=list();
+  if(!p||!a.length){$('t0').innerHTML='<section>'+(p?'Brak pomiarów. Dodaj pierwszy lub zaimportuj CSV w zakładce Profil.':'Zacznij od utworzenia profilu w zakładce Profil.')+'</section>';return}
+  const last=a[a.length-1],w=num(last.waga),g=num(p.cel);
+  const st=a.filter(m=>m.data<=p.start).pop()||a[0],s=num(st.waga);
+  let h=`<section><div class="mute">Ostatni pomiar ${esc(last.data)}</div><div class="big">${f(w)} kg</div>`;
+  if(g){
+    const pr=s===g?0:Math.max(0,Math.min(100,(s-w)/(s-g)*100));
+    h+=`<div class="tape"><i style="left:${pr}%"></i></div><div class="row"><span>Start ${f(s)}</span><b>${f(pr,0)}%</b><span>Cel ${f(g)}</span></div>`+row('Do celu',f(g-w)+' kg');
+    if(p.termin){
+      const left=day(p.termin)-day(today()),need=(g-w)/left*7;
+      h+=row('Termin',esc(p.termin));
+      h+=left>0?row('Zostało dni',left)+row('Potrzebne tempo',f(need,2)+' kg/tydz.'):'<p>Termin minął. Ustaw nowy w zakładce Profil.</p>';
+      if(left>0&&Math.abs(need)>1)h+='<p>To tempo przekracza 1 kg tygodniowo. Lepiej wybrać późniejszy termin.</p>';
+    }
+  }
+  h+='</section><section>'+row('BMI',f(bmi(w)))+row('Tkanka tłuszczowa (szacunek)',f(fat(last))+'%')+'</section><section><h2>Trend</h2>';
+  for(const [n,l] of [[30,'30 dni'],[90,'90 dni'],[1e5,'Cała historia']]){
+    const k=slope(a.filter(m=>day(today())-day(m.data)<=n));
+    h+=row(l,isFinite(k)?f(k*7,2)+' kg/tydz. ('+f(k*30)+' kg/mies.)':'za mało danych');
+  }
+  const k=slope(a.filter(m=>day(today())-day(m.data)<=90)),days=(g-w)/k;
+  if(g&&days>0&&days<1500)h+=row('Prognoza osiągnięcia celu',iso(day(today())+Math.ceil(days)));
+  $('t0').innerHTML=h+'</section>';
+}
+function chart(){
+  if(!me())return;
+  const k=$('metric').value,r=+$('range').value,a=list().filter(m=>!r||day(today())-day(m.data)<=r);
+  const pts=a.map(m=>[day(m.data),k==='waga'?num(m.waga):k==='bmi'?bmi(num(m.waga)):k==='fat'?fat(m):num(m[k])]).filter(p=>isFinite(p[1]));
+  if(!pts.length){$('chart').innerHTML='<p class="mute">Brak danych w tym okresie.</p>';return}
+  const g=k==='waga'?num(me().cel):NaN,ys=pts.map(p=>p[1]).concat(g||[]);
+  const lo=Math.min(...ys)-.5,hi=Math.max(...ys)+.5,x0=pts[0][0],dx=pts[pts.length-1][0]-x0||1;
+  const X=v=>40+(v-x0)/dx*290,Y=v=>180-(v-lo)/(hi-lo)*165;
+  let s='<svg viewBox="0 0 340 205" font-size="11" fill="#5d6b7c">';
+  for(const v of [lo,(lo+hi)/2,hi])s+=`<path d="M40 ${Y(v)}H330" stroke="#d5dbe3"/><text x="0" y="${Y(v)+4}">${f(v)}</text>`;
+  if(g)s+=`<path d="M40 ${Y(g)}H330" stroke="#c0262d" stroke-dasharray="5 4"/>`;
+  s+=`<polyline fill="none" stroke="#1d5fa7" stroke-width="2" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+  pts.forEach(p=>s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="#17263a"/>`);
+  $('chart').innerHTML=s+`<text x="40" y="200">${iso(x0)}</text><text x="330" y="200" text-anchor="end">${iso(pts[pts.length-1][0])}</text></svg>`;
+}
+function profileForm(){
+  const p=fresh?{}:me()||{};
+  const inp=(k,l,t='text')=>`<label>${l}<input id="p_${k}" type="${t}" value="${esc(p[k])}"></label>`;
+  $('form').innerHTML=inp('nazwa','Imię')+`<label>Płeć<select id="p_plec"><option value="M">mężczyzna</option><option value="K" ${p.plec==='K'?'selected':''}>kobieta</option></select></label><div class="grid">`+inp('rok','Rok urodzenia','number')+inp('wzrost','Wzrost (cm)','number')+inp('cel','Waga docelowa (kg)')+inp('termin','Termin celu','date')+'</div>'+inp('start','Początek celu (od tej daty liczony postęp)','date');
+}
+function render(){
+  const o=S.prof.map(p=>`<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('');
+  $('who').innerHTML=o;$('who').value=cur;$('def').innerHTML='<option value="">pierwszy z listy</option>'+o;$('def').value=S.def||'';
+  fresh=false;home();profileForm();chart();
+  const a=list().reverse();
+  $('hist').innerHTML=a.map((m,i)=>`<div class="row"><span>${esc(m.data)}<br><span class="mute">${esc(m.uwaga)}</span></span><b>${f(num(m.waga))} kg</b><span><button class="alt" data-e="${i}">Edytuj</button> <button class="alt" data-d="${i}">Usuń</button></span></div>`).join('')||'Brak wpisów.';
+  $('hist').onclick=e=>{
+    const b=e.target.dataset,m=a[b.e??b.d];if(!m)return;
+    const key=[m.profil,m.data,m.czas].join('|');
+    if(b.d!==undefined){if(confirm('Usunąć pomiar z '+m.data+'?'))call('del',key)}
+    else{clearForm(m);old=key;show(1)}
+  };
+}
+function clearForm(m){
+  const n=new Date();old='';
+  $('data').value=m?m.data:today();$('czas').value=m?m.czas:n.toTimeString().slice(0,8);
+  $('waga').value=m?m.waga:'';$('uwaga').value=m?m.uwaga:'';
+  S.obw.forEach((k,i)=>$('o'+i).value=m?m[k]||'':'');
+}
+function show(i){tab=i;for(let n=0;n<4;n++){$('t'+n).hidden=n!==i;document.querySelector('nav').children[n].className=n===i?'on':''}}
+function parseCSV(t){
+  t=t.replace(/^\uFEFF/,'');
+  const h=t.split('\n')[0],sep=h.includes(';')?';':h.includes('\t')?'\t':',';
+  const R=[[]];let c='',q=false;
+  for(let i=0;i<t.length;i++){const x=t[i];
+    if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}
+    else if(x==='"')q=true;else if(x===sep){R[R.length-1].push(c);c=''}
+    else if(x==='\n'){R[R.length-1].push(c);c='';R.push([])}else if(x!=='\r')c+=x}
+  R[R.length-1].push(c);
+  const head=R.shift().map(s=>s.trim()),get=(r,k)=>(r[head.indexOf(k)]||'').trim();
+  return R.map(r=>{
+    let d=get(r,'Data');const m=d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if(m)d=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+    const o={profil:cur,data:d,czas:get(r,'Czas'),waga:num(get(r,'Waga (kg)')),uwaga:get(r,'Uwaga')};
+    S.obw.forEach(k=>o[k]=get(r,k).replace(',','.'));return o;
+  }).filter(o=>/^\d{4}-\d\d-\d\d$/.test(o.data)&&o.waga>0);
+}
+['Start','Dodaj','Wykres','Profil'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(i===1)clearForm();show(i)};document.querySelector('nav').append(b)});
+$('who').onchange=e=>{cur=e.target.value;old='';render()};
+$('metric').onchange=$('range').onchange=chart;
+$('def').onchange=e=>call('default',e.target.value);
+$('pnew').onclick=()=>{fresh=true;profileForm()};
+$('psave').onclick=()=>{
+  const p={id:fresh||!me()?'':cur};
+  ['nazwa','plec','rok','wzrost','cel','termin','start'].forEach(k=>p[k]=$('p_'+k).value.trim());
+  if(!p.nazwa||!(p.rok>1900)||!(num(p.wzrost)>50))return alert('Uzupełnij imię, rok urodzenia i wzrost w cm.');
+  p.cel=p.cel.replace(',','.');
+  if(p.cel&&num(p.cel)/(p.wzrost/100)**2<18.5)return alert('Ta waga docelowa oznacza niedowagę. Wpisz wyższą.');
+  if(p.cel&&!p.start)p.start=today();
+  call('profile',p,()=>alert('Zapisano profil.'));
+};
+$('pdel').onclick=()=>{if(me()&&confirm('Usunąć profil '+me().nazwa+' i wszystkie jego pomiary?'))call('delProfile',cur)};
+$('save').onclick=()=>{
+  if(!me())return alert('Najpierw utwórz profil.');
+  const m={profil:cur,data:$('data').value,czas:$('czas').value,waga:num($('waga').value),uwaga:$('uwaga').value};
+  if(!m.data||!(m.waga>20&&m.waga<400))return alert('Podaj datę i wagę w kg.');
+  S.obw.forEach((k,i)=>m[k]=$('o'+i).value.replace(',','.'));
+  call('save',{m,old},()=>{clearForm();show(0)});
+};
+$('csv').onchange=e=>{
+  const file=e.target.files[0];if(!file||!me())return;
+  file.text().then(t=>{const rows=parseCSV(t);
+    if(!rows.length)alert('Nie znaleziono pomiarów. Potrzebne kolumny: Data i Waga (kg).');
+    else if(confirm('Wczytać '+rows.length+' pomiarów do profilu '+me().nazwa+'?'))call('import',rows);
+    e.target.value='';});
+};
+$('export').onclick=()=>{
+  if(!me())return;
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['Data','Czas','Waga (kg)','Uwaga',...OBW]].concat(list().map(m=>[m.data,m.czas,m.waga,m.uwaga,...OBW.map(k=>m[k])]));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'}));
+  a.download='dziennik-'+me().nazwa+'-'+today()+'.csv';a.click();
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+show(0);
+call('load',null,()=>{
+  $('obw').innerHTML=S.obw.map((k,i)=>`<label>${k}<input id="o${i}" inputmode="decimal"></label>`).join('');
+  $('metric').innerHTML=[['waga','Waga'],['bmi','BMI'],['fat','Tkanka %']].concat(S.obw.map(k=>[k,k])).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');
+  render();clearForm();if(!S.prof.length)show(3);
+});
+</script></body></html>
