@@ -17,18 +17,29 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);b
 nav button{flex:1;background:none;border:0;color:var(--mute);border-radius:0;padding:16px 2px}
 nav button.on{color:var(--ink);font-weight:700;box-shadow:inset 0 4px var(--tape)}
 svg{width:100%;height:auto}[hidden]{display:none}
+:root{--ink:#22303f;--bg:#e4e7ea;--blue:#1976c9;--mint:#1fe0b0}
+header{background:var(--blue);position:sticky;top:0;z-index:2;align-items:center;color:#fff}header b{flex:1;text-align:center;font-size:19px}header select{flex:0 1 110px}
+main{padding-bottom:100px}section{text-align:center;box-shadow:0 1px 4px #0003}section .row,section label{text-align:left}
+h2{font-weight:500;font-size:20px}button{border-radius:24px}
+.cols{display:flex}.cols>div{flex:1;border-left:1px solid var(--line);padding:6px 2px}.cols>div:first-child{border:0}.cols b{display:block;font-size:21px}.cols span{color:var(--blue);font-size:14px}
+.ring{width:136px;height:136px;border-radius:50%;margin:auto;display:grid;place-items:center}.ring div{width:120px;height:120px;border-radius:50%;background:#fff;display:flex;flex-direction:column;justify-content:center}
+.bar{height:6px;background:var(--line);margin:6px 0}.bar i{display:block;height:100%;background:var(--blue)}
+nav{background:#6ec6ff;align-items:center}nav button{font-size:26px;padding:12px 0;color:var(--ink)}nav button.on{box-shadow:inset 0 -4px var(--ink)}
+nav button.add{flex:0 0 72px;height:72px;margin-top:-30px;border-radius:50%;background:var(--mint);font-size:32px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}.chips button{padding:6px 14px}.chips .on{background:var(--mint);border-color:var(--mint);color:var(--ink)}
+summary{padding:8px 0;cursor:pointer}
 </style></head><body>
-<header><select id="who" aria-label="Profil"></select></header>
+<header><select id="who" aria-label="Profil"></select><b id="title"></b><button id="gear" aria-label="Profil i cel">⚙</button></header>
 <main>
 <div id="t0"></div>
 <div id="t1" hidden><section><h2>Pomiar</h2><div class="grid">
 <label>Data<input type="date" id="data"></label><label>Godzina<input type="time" id="czas" step="1"></label></div>
 <label>Waga (kg)<input id="waga" inputmode="decimal"></label><label>Uwaga<input id="uwaga"></label>
-<details><summary>Obwody (cm)</summary><div class="grid" id="obw"></div></details>
+<details><summary>Własne BMI i % tłuszczu (opcjonalnie)</summary><div class="grid"><label>BMI<input id="bmi" inputmode="decimal"></label><label>Tkanka %<input id="tk" inputmode="decimal"></label></div></details><details><summary>Obwody (cm)</summary><div class="grid" id="obw"></div></details>
 <p><button id="save">Zapisz pomiar</button></p></section></div>
-<div id="t2" hidden><section><h2>Wykres</h2><div class="grid">
-<select id="metric"></select><select id="range"><option value="90">3 miesiące</option><option value="365">rok</option><option value="0" selected>wszystko</option></select></div>
-<div id="chart"></div></section><section><h2>Historia</h2><div id="hist"></div></section></div>
+<div id="t2" hidden><section id="stats"></section><section><select id="metric"></select><div id="chart"></div><p id="tip" class="mute">Dotknij punktu, aby zobaczyć wartość.</p><div class="chips" id="opts"></div><div class="chips" id="ranges"></div>
+<details><summary>Ustawienia wykresu</summary><label>Oś X<select id="xs"><option value="d">według daty</option><option value="e">równomiernie</option></select></label><label>Kształt linii<select id="ls"><option value="l">liniowy</option><option value="s">schodkowy</option></select></label></details></section></div>
+<div id="t4" hidden></div><div id="t5" hidden><section><h2 id="count"></h2><div id="hist"></div></section></div>
 <div id="t3" hidden><section><h2>Profil i cel</h2><div id="form"></div>
 <button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
 <section><h2>Ustawienia</h2><label>Profil domyślny<select id="def"></select></label>
@@ -47,7 +58,8 @@ const today=()=>{const d=new Date();return iso(day(d.getFullYear()+'-01-01')+Mat
 const me=()=>S.prof.find(p=>p.id===cur);
 const list=()=>S.pom.filter(m=>m.profil===cur).sort((a,b)=>(a.data+a.czas).localeCompare(b.data+b.czas));
 const bmi=w=>w/Math.pow(num(me().wzrost)/100,2);
-const fat=m=>1.2*bmi(num(m.waga))+0.23*(+m.data.slice(0,4)-me().rok)-(me().plec==='M'?16.2:5.4);
+const bm=m=>num(m.bmi)||bmi(num(m.waga));
+const fat=m=>num(m.tk)||1.2*bmi(num(m.waga))+0.23*(+m.data.slice(0,4)-me().rok)-(me().plec==='M'?16.2:5.4);
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 
 const OBW=['Szyja','Ramiona','Klatka piersiowa','Biust','Pod biustem','Bicep (P)','Bicep (L)','Przedramię (P)','Przedramię (L)','Talia','Brzuch','Biodra','Pośladki','Udo (P)','Udo (L)','Łydka (P)','Łydka (L)'];
@@ -74,45 +86,71 @@ function slope(a){ // kg/dzień, regresja liniowa
   mx=x.reduce((s,v)=>s+v)/n,my=y.reduce((s,v)=>s+v)/n;
   let u=0,d=0;x.forEach((v,i)=>{u+=(v-mx)*(y[i]-my);d+=(v-mx)**2});return d?u/d:NaN;
 }
+const cols=a=>'<div class="cols">'+a.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')+'</div>';
+const card=(t,h)=>`<section>${t?'<h2>'+t+'</h2>':''}${h}</section>`;
+const age=()=>+today().slice(0,4)-me().rok;
+const recent=(a,n)=>a.filter(m=>day(today())-day(m.data)<=n);
+const per=(k,d=2)=>[['Dzienna',1],['Tygodniowa',7],['Miesięczna',30]].map(x=>[x[0],f(k*x[1],d)]);
+const sl=(a,fn)=>slope(a.map(m=>({data:m.data,waga:fn(m)})));
+const bmiCat=b=>b<18.5?'Niedowaga':b<25?'Waga w normie':b<30?'Nadwaga':'Otyłość';
+const fatR=()=>{const i=age()<40?0:age()<60?1:2;return (me().plec==='K'?[[21,33],[23,34],[24,36]]:[[8,20],[11,22],[13,25]])[i]};
 function home(){
   const p=me(),a=list();
-  if(!p||!a.length){$('t0').innerHTML='<section>'+(p?'Brak pomiarów. Dodaj pierwszy lub zaimportuj CSV w zakładce Profil.':'Zacznij od utworzenia profilu w zakładce Profil.')+'</section>';return}
-  const last=a[a.length-1],w=num(last.waga),g=num(p.cel);
-  const st=a.filter(m=>m.data<=p.start).pop()||a[0],s=num(st.waga);
-  let h=`<section><div class="mute">Ostatni pomiar ${esc(last.data)}</div><div class="big">${f(w)} kg</div>`;
-  if(g){
-    const pr=s===g?0:Math.max(0,Math.min(100,(s-w)/(s-g)*100));
-    h+=`<div class="tape"><i style="left:${pr}%"></i></div><div class="row"><span>Start ${f(s)}</span><b>${f(pr,0)}%</b><span>Cel ${f(g)}</span></div>`+row('Do celu',f(g-w)+' kg');
-    if(p.termin){
-      const left=day(p.termin)-day(today()),need=(g-w)/left*7;
-      h+=row('Termin',esc(p.termin));
-      h+=left>0?row('Zostało dni',left)+row('Potrzebne tempo',f(need,2)+' kg/tydz.'):'<p>Termin minął. Ustaw nowy w zakładce Profil.</p>';
-      if(left>0&&Math.abs(need)>1)h+='<p>To tempo przekracza 1 kg tygodniowo. Lepiej wybrać późniejszy termin.</p>';
-    }
-  }
-  h+='</section><section>'+row('BMI',f(bmi(w)))+row('Tkanka tłuszczowa (szacunek)',f(fat(last))+'%')+'</section><section><h2>Trend</h2>';
-  for(const [n,l] of [[30,'30 dni'],[90,'90 dni'],[1e5,'Cała historia']]){
-    const k=slope(a.filter(m=>day(today())-day(m.data)<=n));
-    h+=row(l,isFinite(k)?f(k*7,2)+' kg/tydz. ('+f(k*30)+' kg/mies.)':'za mało danych');
-  }
-  const k=slope(a.filter(m=>day(today())-day(m.data)<=90)),days=(g-w)/k;
-  if(g&&days>0&&days<1500)h+=row('Prognoza osiągnięcia celu',iso(day(today())+Math.ceil(days)));
-  $('t0').innerHTML=h+'</section>';
+  if(!p||!a.length){$('t0').innerHTML=card('',p?'Brak pomiarów. Dodaj pierwszy lub zaimportuj CSV (⚙).':'Utwórz profil (⚙).');return}
+  const last=a[a.length-1],w=num(last.waga),g=num(p.cel),st=a.filter(m=>m.data<=p.start).pop()||a[0],s=num(st.waga);
+  const pr=g&&s!==g?Math.max(0,Math.min(100,(s-w)/(s-g)*100)):0;
+  const gm=g?bmi(g):NaN,left=p.termin?day(p.termin)-day(today()):NaN;
+  let h=cols([['Na początku',f(s)+' kg'],['Cel',g?f(g)+' kg':'–']])+`<div class="ring" style="background:conic-gradient(var(--blue) ${pr}%,var(--line) 0)"><div><span>Aktualnie</span><b>${f(w)} kg</b><span>Postęp ${f(pr,0)}%</span></div></div><p class="mute">BMI celu: ${f(gm)}</p>`;
+  if(p.termin&&p.start){const t=Math.max(0,Math.min(100,(day(today())-day(p.start))/(day(p.termin)-day(p.start))*100));h+=`<div class="bar"><i style="width:${t}%"></i></div><p>Czas ${f(t,0)}%, ${left>0?left+' dni do końca':'termin minął'}</p>`}
+  h+=cols([['Całkowita zmiana',f(w-s)+' kg'],['Pozostało',g?f(g-w)+' kg':'–']]);
+  const r=recent(a,90),k=slope(r);
+  let o=card('',h)+card('',cols([['Aktualne BMI',f(bm(last))],['Tkanka tłuszczowa',f(fat(last))+'%']])+cols([['',bmiCat(bm(last))],['Zdrowy zakres',fatR().join('–')+'%']]));
+  o+=card('Średnia zmiana BMI (90 dni)',cols(per(sl(r,bm))))+card('Średnia zmiana tkanki (90 dni)',cols(per(sl(r,fat))));
+  const days=(g-w)/k;
+  o+=card('Trend',cols([['Termin celu',esc(p.termin||'–')],['Prognoza',days>0&&days<1500?iso(day(today())+Math.ceil(days)):'–']])+`<p class="mute">Zmiana: ${f(k*7,2)} kg/tydz.</p>`);
+  if(g&&left>0){const need=(g-w)/left;o+=card('Oczekiwana zmiana wagi (kg)',cols(per(need))+(Math.abs(need*7)>1?'<p>To ponad 1 kg tygodniowo. Lepiej wybrać późniejszy termin.</p>':''))}
+  $('t0').innerHTML=o;
+}
+let range=0,goal=true,trend=false;
+function chips(){
+  $('ranges').innerHTML=[[0,'WSZ.'],[365,'1R'],[182,'6M'],[30,'1M'],[14,'2T']].map(x=>`<button class="alt ${range===x[0]?'on':''}" data-r="${x[0]}">${x[1]}</button>`).join('');
+  $('opts').innerHTML=`<button class="alt ${goal?'on':''}" data-o="g">CEL</button><button class="alt ${trend?'on':''}" data-o="t">TREND</button>`;
 }
 function chart(){
-  if(!me())return;
-  const k=$('metric').value,r=+$('range').value,a=list().filter(m=>!r||day(today())-day(m.data)<=r);
-  const pts=a.map(m=>[day(m.data),k==='waga'?num(m.waga):k==='bmi'?bmi(num(m.waga)):k==='fat'?fat(m):num(m[k])]).filter(p=>isFinite(p[1]));
-  if(!pts.length){$('chart').innerHTML='<p class="mute">Brak danych w tym okresie.</p>';return}
-  const g=k==='waga'?num(me().cel):NaN,ys=pts.map(p=>p[1]).concat(g||[]);
-  const lo=Math.min(...ys)-.5,hi=Math.max(...ys)+.5,x0=pts[0][0],dx=pts[pts.length-1][0]-x0||1;
-  const X=v=>40+(v-x0)/dx*290,Y=v=>180-(v-lo)/(hi-lo)*165;
-  let s='<svg viewBox="0 0 340 205" font-size="11" fill="#5d6b7c">';
-  for(const v of [lo,(lo+hi)/2,hi])s+=`<path d="M40 ${Y(v)}H330" stroke="#d5dbe3"/><text x="0" y="${Y(v)+4}">${f(v)}</text>`;
-  if(g)s+=`<path d="M40 ${Y(g)}H330" stroke="#c0262d" stroke-dasharray="5 4"/>`;
-  s+=`<polyline fill="none" stroke="#1d5fa7" stroke-width="2" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
-  pts.forEach(p=>s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="#17263a"/>`);
-  $('chart').innerHTML=s+`<text x="40" y="200">${iso(x0)}</text><text x="330" y="200" text-anchor="end">${iso(pts[pts.length-1][0])}</text></svg>`;
+  chips();if(!me())return;
+  const k=$('metric').value,a=range?recent(list(),range):list();
+  const val=m=>k==='waga'?num(m.waga):k==='bmi'?bm(m):k==='fat'?fat(m):num(m[k]);
+  const d=a.filter(m=>isFinite(val(m)));
+  if(!d.length){$('stats').innerHTML='';$('chart').innerHTML='<p>Brak danych w tym okresie.</p>';return}
+  const l=d[d.length-1],ch=fn=>f(fn(l)-fn(d[0]));
+  $('stats').innerHTML='Zmiana dla wybranego okresu'+cols([['Waga',ch(m=>num(m.waga))],['BMI',ch(bm)],['Tkanka %',ch(fat)]]);
+  const x=d.map((m,i)=>$('xs').value==='e'?i:day(m.data)),y=d.map(val),g=goal&&k==='waga'?num(me().cel):NaN;
+  const all=y.concat(g||[]),lo=Math.min(...all)-.5,hi=Math.max(...all)+.5,dx=x[x.length-1]-x[0]||1;
+  const X=v=>40+(v-x[0])/dx*290,Y=v=>230-(v-lo)/(hi-lo)*215;
+  let path='';x.forEach((v,i)=>path+=i?($('ls').value==='s'?`H${X(v)}V${Y(y[i])}`:`L${X(v)} ${Y(y[i])}`):`M${X(v)} ${Y(y[i])}`);
+  let o='<svg viewBox="0 0 340 255" font-size="11" fill="#5d6b7c">';
+  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;o+=`<path d="M40 ${Y(v)}H330" stroke="#d5dbe3"/><text x="0" y="${Y(v)+4}">${f(v)}</text>`}
+  o+=`<path d="${path}L330 230H40Z" fill="#1976c933"/><path d="${path}" fill="none" stroke="#1976c9" stroke-width="2"/>`;
+  if(g)o+=`<path d="M40 ${Y(g)}H330" stroke="#c0262d" stroke-dasharray="5 4"/>`;
+  if(trend&&d.length>1){const t=slope(d.map((m,i)=>({data:m.data,waga:y[i]}))),dd=d.map(m=>day(m.data)),md=dd.reduce((q,v)=>q+v)/d.length,my=y.reduce((q,v)=>q+v)/d.length;
+    if(isFinite(t))o+=`<polyline fill="none" stroke="#e8850c" stroke-width="2" points="${d.map((m,i)=>X(x[i])+','+Y(my+t*(dd[i]-md))).join(' ')}"/>`}
+  d.forEach((m,i)=>o+=`<circle data-t="${m.data}: ${f(y[i])}" cx="${X(x[i])}" cy="${Y(y[i])}" r="3" fill="#fff" stroke="#1976c9"/>`);
+  $('chart').innerHTML=o+`<text x="40" y="250">${d[0].data}</text><text x="330" y="250" text-anchor="end">${l.data}</text></svg>`;
+}
+function tools(){
+  const p=me(),a=list();
+  if(!p||!a.length){$('t4').innerHTML=card('Narzędzia','Najpierw dodaj profil i pomiar.');return}
+  const m=a[a.length-1],w=num(m.waga),h=p.wzrost/100,b=bm(m);
+  const kcal=(10*w+6.25*p.wzrost-5*age()+(p.plec==='K'?-161:5));
+  const item=(t,c)=>`<section><details><summary>${t}</summary>${c}</details></section>`;
+  $('t4').innerHTML=item('Licznik BMI',`<p>BMI ${f(b)}: ${bmiCat(b)}</p>`+row('Niedowaga','poniżej 18,5')+row('Norma','18,5–24,9')+row('Nadwaga','25–29,9')+row('Otyłość','od 30'))
+  +item('Idealna waga',`<p>Zakres BMI 18,5–24,9 dla Twojego wzrostu: <b>${f(18.5*h*h)}–${f(24.9*h*h)} kg</b></p>`)
+  +item('Licznik tkanki tłuszczowej',`<p>Szacunek: ${f(fat(m))}%. Zdrowy zakres dla płci i wieku: ${fatR().join('–')}%.</p>`)
+  +item('Kalkulator kalorii i makroskładników',age()<18?'<p>Kalkulator jest tylko dla dorosłych.</p>':`<label>Aktywność<select id="act"><option value="1.2">mała</option><option value="1.45">średnia</option><option value="1.7">duża</option></select></label><p id="kc"></p>`)
+  +'<section><button id="bk">Kopia zapasowa (CSV)</button></section>';
+  const calc=()=>{const e=kcal*$('act').value;$('kc').textContent=`Utrzymanie wagi: ok. ${f(e,0)} kcal. Białko ${f(e*.2/4,0)} g, tłuszcz ${f(e*.3/9,0)} g, węglowodany ${f(e*.5/4,0)} g.`};
+  if($('act')){$('act').onchange=calc;calc()}
+  $('bk').onclick=()=>$('export').click();
 }
 function profileForm(){
   const p=fresh?{}:me()||{};
@@ -122,9 +160,10 @@ function profileForm(){
 function render(){
   const o=S.prof.map(p=>`<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('');
   $('who').innerHTML=o;$('who').value=cur;$('def').innerHTML='<option value="">pierwszy z listy</option>'+o;$('def').value=S.def||'';
-  fresh=false;home();profileForm();chart();
+  fresh=false;home();profileForm();chart();tools();
+  $('count').textContent=list().length+' pomiarów';
   const a=list().reverse();
-  $('hist').innerHTML=a.map((m,i)=>`<div class="row"><span>${esc(m.data)}<br><span class="mute">${esc(m.uwaga)}</span></span><b>${f(num(m.waga))} kg</b><span><button class="alt" data-e="${i}">Edytuj</button> <button class="alt" data-d="${i}">Usuń</button></span></div>`).join('')||'Brak wpisów.';
+  $('hist').innerHTML=a.map((m,i)=>`<div class="row"><span>${esc(m.data)}<br><span class="mute">${esc(m.uwaga)}</span></span><b>${f(num(m.waga))} kg<br><small>${a[i+1]?(d=>(d>0?'▲ +':d<0?'▼ ':'')+f(d))(num(m.waga)-num(a[i+1].waga)):''}</small></b><span><button class="alt" data-e="${i}">Edytuj</button> <button class="alt" data-d="${i}">Usuń</button></span></div>`).join('')||'Brak wpisów.';
   $('hist').onclick=e=>{
     const b=e.target.dataset,m=a[b.e??b.d];if(!m)return;
     const key=[m.profil,m.data,m.czas].join('|');
@@ -136,9 +175,12 @@ function clearForm(m){
   const n=new Date();old='';
   $('data').value=m?m.data:today();$('czas').value=m?m.czas:n.toTimeString().slice(0,8);
   $('waga').value=m?m.waga:'';$('uwaga').value=m?m.uwaga:'';
+  $('bmi').value=m&&m.bmi||'';$('tk').value=m&&m.tk||'';
   S.obw.forEach((k,i)=>$('o'+i).value=m?m[k]||'':'');
 }
-function show(i){tab=i;for(let n=0;n<4;n++){$('t'+n).hidden=n!==i;document.querySelector('nav').children[n].className=n===i?'on':''}}
+function show(i){tab=i;for(let n=0;n<6;n++)$('t'+n).hidden=n!==i;
+  $('title').textContent=['Ogólne','Nowa waga','Wykres','Profil i cel','Narzędzia','Dziennik'][i];
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));scrollTo(0,0)}
 function parseCSV(t){
   t=t.replace(/^\uFEFF/,'');
   const h=t.split('\n')[0],sep=h.includes(';')?';':h.includes('\t')?'\t':',';
@@ -156,9 +198,14 @@ function parseCSV(t){
     S.obw.forEach(k=>o[k]=get(r,k).replace(',','.'));return o;
   }).filter(o=>/^\d{4}-\d\d-\d\d$/.test(o.data)&&o.waga>0);
 }
-['Start','Dodaj','Wykres','Profil'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(i===1)clearForm();show(i)};document.querySelector('nav').append(b)});
+[[0,'⌂','Start'],[4,'⚒','Narzędzia'],[1,'✎','Dodaj'],[2,'📈','Wykres'],[5,'☰','Dziennik']].forEach(([i,c,n])=>{const b=document.createElement('button');b.textContent=c;b.dataset.i=i;b.ariaLabel=n;if(i===1)b.className='add';b.onclick=()=>{if(i===1)clearForm();show(i)};document.querySelector('nav').append(b)});
+$('gear').onclick=()=>show(3);
+$('ranges').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;chart()}};
+$('opts').onclick=e=>{const o=e.target.dataset.o;if(o){o==='g'?goal=!goal:trend=!trend;chart()}};
+$('chart').onclick=e=>{if(e.target.dataset.t)$('tip').textContent=e.target.dataset.t};
+$('xs').onchange=$('ls').onchange=chart;
 $('who').onchange=e=>{cur=e.target.value;old='';render()};
-$('metric').onchange=$('range').onchange=chart;
+$('metric').onchange=chart;
 $('def').onchange=e=>call('default',e.target.value);
 $('pnew').onclick=()=>{fresh=true;profileForm()};
 $('psave').onclick=()=>{
@@ -173,7 +220,7 @@ $('psave').onclick=()=>{
 $('pdel').onclick=()=>{if(me()&&confirm('Usunąć profil '+me().nazwa+' i wszystkie jego pomiary?'))call('delProfile',cur)};
 $('save').onclick=()=>{
   if(!me())return alert('Najpierw utwórz profil.');
-  const m={profil:cur,data:$('data').value,czas:$('czas').value,waga:num($('waga').value),uwaga:$('uwaga').value};
+  const m={profil:cur,data:$('data').value,czas:$('czas').value,waga:num($('waga').value),uwaga:$('uwaga').value,bmi:$('bmi').value,tk:$('tk').value};
   if(!m.data||!(m.waga>20&&m.waga<400))return alert('Podaj datę i wagę w kg.');
   S.obw.forEach((k,i)=>m[k]=$('o'+i).value.replace(',','.'));
   call('save',{m,old},()=>{clearForm();show(0)});
