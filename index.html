@@ -3,7 +3,7 @@
 :root{--main:#12302b;--accent:#7fd8c0;--bg:#eef3f1;--card:#fff;--ink:#12302b;--mute:#4f635e;--line:#eef3f1;--font:Figtree,system-ui,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px var(--font)}
 header,main{max-width:460px;margin:auto}header{display:flex;align-items:center;gap:12px;padding:28px 20px 12px}header>div{flex:1}h1{margin:0;font-size:28px}
-main{padding:0 20px 110px}main>div,#more,#t3,#t4{display:flex;flex-direction:column;gap:12px}#t4{margin-top:12px}
+main{padding:0 20px 110px}main>div,#more,#t3,#t4,#t6{display:flex;flex-direction:column;gap:12px}#t4{margin-top:12px}
 section,.field{background:var(--card);border-radius:22px;padding:18px;margin:0}h2{margin:0 0 10px;font-size:17px}.head{font-size:16px;font-weight:700}
 button,input,select{font:600 14px var(--font)}button{border:0;border-radius:24px;min-height:44px;padding:0 18px;background:var(--main);color:#fff}button.alt{background:var(--card);color:var(--ink)}
 input,select{min-height:44px;border:1px solid #9bb;border-radius:12px;padding:0 10px;background:var(--card);color:var(--ink);min-width:0}
@@ -22,9 +22,14 @@ nav{position:fixed;left:20px;right:20px;bottom:16px;max-width:420px;margin:auto;
 nav button{width:48px;height:48px;padding:0;background:var(--card);color:var(--mute);display:grid;place-items:center}nav button.on{background:var(--main);color:#fff}
 .round{width:44px;height:44px;padding:0;border-radius:50%;background:var(--card);color:var(--ink);font-size:22px}
 #val{font-size:40px;font-weight:700;text-align:center}#when{text-align:center;font-size:14px;color:var(--mute)}#plot{width:100%;touch-action:pan-y;cursor:ew-resize}#scrub{width:100%;accent-color:var(--main);border:0;padding:0}
-summary{min-height:32px;cursor:pointer}
+summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px;cursor:pointer;font-size:14px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:32px;height:32px;border-radius:50%;background:var(--main) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/18px no-repeat;transition:transform .25s}
+details[open]>summary::after{transform:rotate(180deg);background-color:var(--accent);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312302b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+details[open]>summary{margin-bottom:12px}details[open]>:not(summary){animation:open .25s ease}@keyframes open{from{opacity:0;transform:translateY(-6px)}}
+
 </style></head><body>
-<header><button class="round" id="back" aria-label="Wróć" hidden>←</button><div><h1 id="title"></h1><div id="subt" class="small" style="font-size:14px"></div><select id="who" aria-label="Profil"></select></div><button class="round" id="gear" aria-label="Ustawienia">⚙</button></header>
+<header><button class="round" id="back" aria-label="Wróć" hidden>←</button><div><h1 id="title"></h1><div id="subt" class="small" style="font-size:14px"></div><select id="who" aria-label="Profil"></select></div><button class="round" id="prof" aria-label="Profil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></button><button class="round" id="gear" aria-label="Ustawienia">⚙</button></header>
 <main>
 <div id="t0"></div>
 <div id="t1" hidden><section class="dark"><div class="lbl">Waga (kg)</div><div class="flex"><button id="minus" aria-label="Mniej">−</button><input id="waga" inputmode="decimal" class="big grow" style="background:none;color:#fff;border:0;width:100%;text-align:center;font-size:40px"><button class="mint" id="plus" aria-label="Więcej">+</button></div></section>
@@ -34,12 +39,12 @@ summary{min-height:32px;cursor:pointer}
 <div id="t2" hidden><div class="chips" id="opts"></div><section><div id="val"></div><div id="when"></div><div id="chart"></div><input type="range" id="scrub" min="0" aria-label="Wybierz pomiar"></section><div class="chips" id="ranges"></div><div class="grid"><label>Od<input type="date" id="from"></label><label>Do<input type="date" id="to"></label></div><div id="stats"></div><select id="metric" hidden></select></div>
 <div id="t5" hidden><section class="list" id="hist"></section><button class="alt" id="export">Zapisz kopię (CSV)</button></div>
 <div id="t3" hidden><section><h2>Plik Excel z pomiarami</h2><div class="chips"><button id="xls">Pobierz</button><button id="share">Udostępnij</button></div></section>
-<section><h2>Liczniki BMI i tkanki tłuszczowej</h2><label class="line">Waga (kg)<input id="cw" inputmode="decimal"></label><label class="line">Wzrost (cm)<input id="ch" inputmode="decimal"></label><label class="line">Wiek<input id="ca" inputmode="numeric"></label><label class="line">Płeć<select id="cs"><option value="M">mężczyzna</option><option value="K">kobieta</option></select></label><b id="cres"></b></section>
 <section><h2>Kolory</h2><label class="line">Główny<input type="color" data-u="main"></label><label class="line">Akcent<input type="color" data-u="accent"></label><label class="line">Tło<input type="color" data-u="bg"></label><label class="line">Karty<input type="color" data-u="card"></label></section>
 <section><h2>Wygląd i liczby</h2><label class="line">Czcionka<select data-u="font"><option value="Figtree,system-ui,sans-serif">Figtree</option><option value="Georgia,serif">Szeryfowa</option><option value="system-ui,sans-serif">Systemowa</option></select></label><label class="line">Tryb<select data-u="mode"><option value="light">jasny</option><option value="dark">ciemny</option><option value="sys">jak w systemie</option></select></label><label class="line">Miejsca: waga<select data-u="dw"><option value="1">0,1</option><option value="2">0,12</option></select></label><label class="line">Miejsca: wzrost<select data-u="dh"><option value="1">0,1</option><option value="2">0,12</option></select></label><button class="alt" id="reset">Przywróć domyślne</button></section>
-<section id="goalbox"><h2>Profil i cel</h2><div id="form"></div><button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
-<section><h2>Dane</h2><label class="line">Profil domyślny<select id="def"></select></label><label>Import historii (CSV)<input type="file" id="csv" accept=".csv,text/csv"></label><p><button class="alt" id="pdel">Usuń ten profil</button></p></section></div>
-<div id="t4" hidden></div></main><nav></nav>
+<section><h2>Dane</h2><label>Import historii (CSV)<input type="file" id="csv" accept=".csv,text/csv"></label></section></div>
+<div id="t4" hidden></div>
+<div id="t6" hidden><section><h2>Wybrany profil</h2><div id="plist" class="chips" style="flex-wrap:wrap"></div></section><section id="goalbox"><h2>Profil i cel</h2><div id="form"></div><button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
+<section><label class="line">Profil domyślny<select id="def"></select></label><p><button class="alt" id="pdel">Usuń ten profil</button></p></section></div></main><nav></nav>
 <script>
 let S,cur,old='',tab=0,fresh=false;
 const $=i=>document.getElementById(i);
@@ -92,20 +97,47 @@ const sl=(a,fn)=>slope(a.map(m=>({data:m.data,waga:fn(m)})));
 const bmiCat=b=>b<18.5?'Niedowaga':b<25?'Waga w normie':b<30?'Nadwaga':'Otyłość';
 const fatR=()=>{const i=age()<40?0:age()<60?1:2;return (me().plec==='K'?[[21,33],[23,34],[24,36]]:[[8,20],[11,22],[13,25]])[i]};
 const pill=d=>`<span class="pill ${d>0?'up':''}">${d>0?'+':d<0?'−':''}${f(Math.abs(d))}</span>`;
-function items(a,n){const r=list();return r.slice().reverse().slice(0,n).map(m=>{const i=r.indexOf(m);return `<button class="item" data-i="${i}"><b>${m.data.split('-').reverse().join('.')}</b><span><b style="font-size:16px">${fw(num(m.waga))} kg</b>${i?pill(num(m.waga)-num(r[i-1].waga)):'<span class="pill">–</span>'}</span></button>`}).join('')||'<p>Brak wpisów.</p>'}
+function items(a,n){const r=list();return r.slice().reverse().slice(0,n).map(m=>{const i=r.indexOf(m);return `<button class="item" data-i="${i}"><b>${m.data.split('-').reverse().join('.')}</b><span><b style="font-size:16px">${fw(num(m.waga))} kg</b><span aria-label="edytuj" style="float:right;margin-left:10px">✎</span>${i?pill(num(m.waga)-num(r[i-1].waga)):'<span class="pill">–</span>'}</span></button>`}).join('')||'<p>Brak wpisów.</p>'}
 function openItem(e){const b=e.target.closest('[data-i]');if(!b)return;const m=list()[b.dataset.i];clearForm(m);old=[m.profil,m.data,m.czas].join('|');show(1)}
+const signed=x=>(x>0.004?'+':x<-0.004?'−':'')+f(Math.abs(x),2)+' kg';
+function needed(w,g,s0,left){
+  if(!g)return '';
+  const reached=s0>g?w<=g:s0<g?w>=g:Math.abs(w-g)<0.05;
+  let text,bg,rows='';
+  if(reached){text='Brawo, plan wykonany. Możesz ustawić nowy cel.';bg='#7fd8c0'}
+  else if(!(left>0)){if(!me().termin)return '';text='Cel wciąż czeka. Wybierz nowy termin.';bg='#dde3e1'}
+  else{const d=(g-w)/left,r=d*7,[a,b]=r>0?[0.25,0.5]:[0.5,1],v=Math.abs(r);
+    rows='<div style="margin-top:14px;font-weight:700;font-size:14px">Potrzebna zmiana wagi</div>'+[['dzienna',1],['tygodniowa',7],['miesięczna',30]].map(x=>`<div class="flex" style="font-size:14px;padding-top:6px"><span>${x[0]}</span><b>${signed(d*x[1])}</b></div>`).join('');
+    [text,bg]=v<=a?['Spokojne i rozsądne tempo. Cel jest w zasięgu.','#c9efc0']:v<=b?['Cel wymagający. Obserwuj samopoczucie.','#ffdf9e']:['Ten termin jest za krótki dla zdrowej zmiany. Przesuń go.','#ffc4bf']}
+  return rows+`<div style="margin-top:12px;padding:10px 12px;border-radius:14px;background:${bg};color:#12302b;text-align:center;font-weight:600;font-size:14px">${text}</div>`;
+}
+function scales(m){
+  const p=me(),h2=(p.wzrost/100)**2,w=num(m.waga),ft=fat(m),[lo,hi]=fatR(),adult=age()>=18,target=p.plec==='K'?20:12;
+  const sport=Math.max(18.5*h2,w*(1-ft/100)/(1-target/100));
+  const card=(title,val,b,fm,names,unit,range,points)=>{
+    const pos=v=>{let i=0;while(i<3&&v>=b[i+1])i++;return Math.max(2,Math.min(98,25*i+25*(v-b[i])/(b[i+1]-b[i])))};
+    const col=['#0a84ff','#8fc93a','#f5a800','#ff5a52'],cur=val<b[1]?0:val<b[2]?1:val<b[3]?2:3;
+    const info=i=>names[i]+': '+(i===0?'poniżej '+fm(b[1]):i===3?'od '+fm(b[3]):fm(b[i])+' – '+fm(b[i+1]))+unit;
+    const mark=(v,sym,label)=>`<span data-info="${label}: ${fm(v)}${unit}. Różnica od obecnej: ${v<val?'−':'+'}${fm(Math.abs(v-val))}${unit}." style="position:absolute;left:${pos(v)}%;top:14px;transform:translateX(-50%);font-size:20px;line-height:24px;color:var(--ink);text-shadow:0 0 3px var(--card);cursor:pointer">${sym}</span>`;
+    return `<section style="padding:14px 18px"><div class="flex" style="font-weight:700"><span>${title}</span><span>${fm(val)}${unit}</span></div><div style="position:relative;height:56px;margin-top:4px;font-size:11px">${[1,2,3].map(i=>`<span style="position:absolute;left:${25*i}%;top:0;transform:translateX(-50%);color:var(--mute)">${fm(b[i])}</span>`).join('')}<div style="position:absolute;left:0;right:0;top:22px;height:8px;border-radius:4px;overflow:hidden;display:flex">${col.map((c,i)=>`<i data-info="${info(i)}" style="flex:1;background:${c}"></i>`).join('')}</div>${points.map(x=>mark(...x)).join('')}<span data-info="Teraz: ${fm(val)}${unit} (${names[cur]})." style="position:absolute;left:${pos(val)}%;top:15px;width:22px;height:22px;transform:translateX(-50%);border-radius:50%;background:#fff;border:4px solid ${col[cur]};cursor:pointer"></span>${names.map((n,i)=>`<span style="position:absolute;left:${25*i}%;width:25%;top:40px;text-align:center;font-weight:${i===cur?700:400}">${n}</span>`).join('')}</div><div class="small" style="text-align:center">${range}</div>${points.map(x=>`<div class="flex" style="font-size:13px;padding-top:4px"><span>${x[1]} ${x[2]}</span><b>${fm(x[0])}${unit}</b></div>`).join('')}<div class="tip" aria-live="polite" style="font-size:13px;text-align:center;padding-top:6px">Dotknij skali, aby zobaczyć opis.</div></section>`};
+  const bn=[15,18.5,25,30,40],names=['Niedowaga','W normie','Nadwaga','Otyłość'];
+  return card('Waga',w,bn.map(x=>x*h2),fw,names,' kg',`Zalecana: ${fw(18.5*h2)}–${fw(24.9*h2)} kg`,[[22*h2,'◆','Idealna wg BMI']].concat(adult?[[sport,'★','Dla wysportowanej']]:[]))
+  +card('BMI',bm(m),bn,x=>f(x),names,'','Zalecane: 18,5–24,9',[[22,'◆','Idealne']].concat(adult?[[sport/h2,'★','Dla wysportowanej']]:[]))
+  +card('Tkanka tłuszczowa',ft,[3,lo,hi,hi+5,hi+15],x=>f(x),['Niska','Zdrowa','Wyższa','Wysoka'],'%',`Zalecana: ${lo}–${hi}%`,[[(lo+hi)/2,'◆','Środek normy']].concat(adult?[[target,'★','Dla wysportowanej']]:[]));
+}
 function home(){
   const p=me(),a=list();
-  if(!p||!a.length){$('t0').innerHTML=`<section>${p?'Brak pomiarów. Dodaj pierwszy lub zaimportuj CSV.':'Utwórz profil, aby zacząć.'}</section><button data-go="3">Otwórz ustawienia</button>`;return}
+  if(!p||!a.length){$('t0').innerHTML=`<section>${p?'Brak pomiarów. Dodaj pierwszy lub zaimportuj CSV.':'Utwórz profil, aby zacząć.'}</section><button data-go="${p?3:6}">${p?'Otwórz ustawienia':'Utwórz profil'}</button>`;return}
   const last=a[a.length-1],w=num(last.waga),g=num(p.cel),st=a.filter(m=>m.data<=p.start).pop()||a[0],s=num(st.waga);
   const pr=g&&s!==g?Math.max(0,Math.min(100,(s-w)/(s-g)*100)):0,left=p.termin?day(p.termin)-day(today()):NaN;
   const t=p.termin&&p.start?Math.max(0,Math.min(100,(day(today())-day(p.start))/(day(p.termin)-day(p.start))*100))||0:0;
   const dm=x=>x?x.split('-').reverse().join('.'):'–',k=slope(recent(a,90)),r=recent(a,90),need=(g-w)/left;
-  $('t0').innerHTML=`<section class="dark"><div class="lbl">Aktualna waga</div><div class="big">${fw(w)} kg</div><div class="bar"><i style="width:${pr}%"></i></div><div class="flex small"><span>Start ${fw(s)}</span><span>Cel ${g?fw(g):'–'} kg</span></div><div class="flex" style="margin-top:16px"><button class="mint grow" data-go="1">Dodaj pomiar</button><button class="grow" data-go="3g">Zmień cel</button></div></section>`
+  $('t0').innerHTML=`<section class="dark"><div class="lbl">Aktualna waga</div><div class="big">${fw(w)} kg</div><div class="bar"><i style="width:${pr}%"></i></div><div class="flex small"><span>Start ${fw(s)}</span><span>Cel ${g?fw(g):'–'} kg</span></div><div class="flex" style="margin-top:16px"><button class="mint grow" data-go="1">Dodaj pomiar</button><button class="grow" data-go="6">Zmień cel</button></div></section>`
   +cols([['BMI',f(bm(last))],['Tkanka',f(fat(last))+'%'],['Do celu',g?fw(Math.abs(g-w))+' kg':'–']])
-  +`<section style="padding:14px 18px"><div class="flex" style="font-size:14px;font-weight:700"><span>${left>0?left+' dni do końca':p.termin?'Termin minął':'Ustaw termin celu'}</span><span>Cel: ${f(pr,0)}%</span></div><div class="bar"><i style="width:${t}%"></i></div><div class="flex small"><span>${dm(p.start)}</span><span>${dm(p.termin)}</span></div></section>`
+  +`<section style="padding:14px 18px"><div class="flex" style="font-size:14px;font-weight:700"><span>${left>0?left+' dni do końca':p.termin?'Termin minął':'Ustaw termin celu'}</span><span>Cel: ${f(pr,0)}%</span></div><div class="bar"><i style="width:${t}%"></i></div><div class="flex small"><span>${dm(p.start)}</span><span>${dm(p.termin)}</span></div>${needed(w,g,s,left)}</section>`
+  +scales(last)
   +`<div class="head">Ostatnie pomiary</div><section class="list">${items(a,3)}</section>`
-  +`<section><details><summary>Więcej statystyk</summary><p>Całkowita zmiana: ${fw(w-s)} kg. Trend (90 dni): ${f(k*7,2)} kg/tydz.</p><div class="small">Średnia zmiana BMI: dzień / tydzień / miesiąc</div>${cols(per(sl(r,bm)))}<div class="small">Średnia zmiana tkanki</div>${cols(per(sl(r,fat)))}${g&&left>0?'<div class="small">Potrzebna zmiana wagi (kg)</div>'+cols(per(need))+(Math.abs(need*7)>1?'<p>To ponad 1 kg tygodniowo. Lepiej wybrać późniejszy termin.</p>':''):''}</details></section>`;
+  +`<section><details><summary>Więcej statystyk</summary><p>Całkowita zmiana: ${fw(w-s)} kg. Trend (90 dni): ${f(k*7,2)} kg/tydz.</p><div class="small">Średnia zmiana BMI: dzień / tydzień / miesiąc</div>${cols(per(sl(r,bm)))}<div class="small">Średnia zmiana tkanki</div>${cols(per(sl(r,fat)))}</details></section>`;
 }
 let range=0,goal=true,metric='waga',sel=null,from='',to='',pts=[];
 const back=n=>iso(day(today())-n);
@@ -137,11 +169,7 @@ function chart(){
   $('scrub').max=pts.length-1;$('scrub').oninput=e=>pick(+e.target.value);pick(pts.length-1);
   const move=e=>{const r=$('plot').getBoundingClientRect(),px=(e.clientX-r.left)/r.width*340;let b=0;pts.forEach((m,i)=>{if(Math.abs(X(day(m.data))-px)<Math.abs(X(day(pts[b].data))-px))b=i});pick(b)};
   $('plot').onpointerdown=move;$('plot').onpointermove=e=>{if(e.buttons||e.pointerType==='touch')move(e)};
-  $('stats').innerHTML=cols([['Najniższa',fm(Math.min(...y))],['Najwyższa',fm(Math.max(...y))]]);
-}
-function counter(){
-  const w=num($('cw').value),h=num($('ch').value),b=w/(h/100)**2;
-  $('cres').textContent=h>50&&w>0?`BMI ${f(b)} · tkanka ok. ${f(1.2*b+.23*num($('ca').value)-($('cs').value==='K'?5.4:16.2))}% (${fw(w)} kg, ${f(h,+U.dh)} cm)`:'';
+  const u=metric==='waga'?' kg':metric==='fat'?'%':'';$('stats').innerHTML=cols([['Najniższa',fm(Math.min(...y))+u],['Średnia',fm(y.reduce((q,v)=>q+v,0)/y.length)+u],['Najwyższa',fm(Math.max(...y))+u]]);
 }
 function look(){
   const dark=U.mode==='dark'||(U.mode==='sys'&&matchMedia('(prefers-color-scheme: dark)').matches),r=document.documentElement.style;
@@ -151,21 +179,6 @@ function look(){
 }
 function saveUI(){try{localStorage.setItem('dziennik-ui',JSON.stringify(U))}catch(e){}look();if(S){const t=tab;render();show(t)}}
 const table=()=>[['Data','Czas','Waga (kg)','Uwaga',...OBW,'BMI','Tkanka (%)']].concat(list().map(m=>[m.data,m.czas,num(m.waga),m.uwaga,...OBW.map(k=>m[k]?num(m[k]):''),+bm(m).toFixed(2),+fat(m).toFixed(2)]));
-function tools(){
-  const p=me(),a=list();
-  if(!p||!a.length){$('t4').innerHTML=card('Narzędzia','Najpierw dodaj profil i pomiar.');return}
-  const m=a[a.length-1],w=num(m.waga),h=p.wzrost/100,b=bm(m);
-  const kcal=(10*w+6.25*p.wzrost-5*age()+(p.plec==='K'?-161:5));
-  const item=(t,c)=>`<section><details><summary>${t}</summary>${c}</details></section>`;
-  $('t4').innerHTML=item('Licznik BMI',`<p>BMI ${f(b)}: ${bmiCat(b)}</p>`+row('Niedowaga','poniżej 18,5')+row('Norma','18,5–24,9')+row('Nadwaga','25–29,9')+row('Otyłość','od 30'))
-  +item('Idealna waga',`<p>Zakres BMI 18,5–24,9 dla Twojego wzrostu: <b>${f(18.5*h*h)}–${f(24.9*h*h)} kg</b></p>`)
-  +item('Licznik tkanki tłuszczowej',`<p>Szacunek: ${f(fat(m))}%. Zdrowy zakres dla płci i wieku: ${fatR().join('–')}%.</p>`)
-  +item('Kalkulator kalorii i makroskładników',age()<18?'<p>Kalkulator jest tylko dla dorosłych.</p>':`<label>Aktywność<select id="act"><option value="1.2">mała</option><option value="1.45">średnia</option><option value="1.7">duża</option></select></label><p id="kc"></p>`)
-  +'<section><button id="bk">Kopia zapasowa (CSV)</button></section>';
-  const calc=()=>{const e=kcal*$('act').value;$('kc').textContent=`Utrzymanie wagi: ok. ${f(e,0)} kcal. Białko ${f(e*.2/4,0)} g, tłuszcz ${f(e*.3/9,0)} g, węglowodany ${f(e*.5/4,0)} g.`};
-  if($('act')){$('act').onchange=calc;calc()}
-  $('bk').onclick=()=>$('export').click();
-}
 function profileForm(){
   const p=fresh?{}:me()||{};
   const inp=(k,l,t='text')=>`<label>${l}<input id="p_${k}" type="${t}" value="${esc(p[k])}"></label>`;
@@ -173,8 +186,9 @@ function profileForm(){
 }
 function render(){
   const o=S.prof.map(p=>`<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('');
+  $('plist').innerHTML=S.prof.map(p=>`<button class="alt ${p.id===cur?'on':''}" data-p="${esc(p.id)}">${esc(p.nazwa)}</button>`).join('')||'Utwórz pierwszy profil poniżej.';
   $('who').innerHTML=o;$('who').value=cur;$('def').innerHTML='<option value="">pierwszy z listy</option>'+o;$('def').value=S.def||'';
-  fresh=false;const k=me()&&me().plec==='K';if($('l2')){$('l2').hidden=k;$('l3').hidden=!k}home();profileForm();chart();tools();
+  fresh=false;const k=me()&&me().plec==='K';if($('l2')){$('l2').hidden=k;$('l3').hidden=!k}home();profileForm();chart();
   
   const a=list().reverse();
   $('hist').innerHTML=items(list(),1e5);header();
@@ -187,15 +201,15 @@ function clearForm(m){
   S.obw.forEach((k,i)=>$('o'+i).value=m?m[k]||'':'');
 }
 function header(){
-  $('title').textContent=['Dzień dobry','Nowy pomiar','Wykres','Ustawienia','','Dziennik'][tab];
+  $('save').textContent=old?'Zapisz zmiany':'Zapisz pomiar';
+  $('title').textContent=['Dzień dobry',old?'Edycja pomiaru':'Nowy pomiar','Wykres','Ustawienia','','Dziennik','Profil'][tab];
   const many=S&&S.prof.length>1&&tab!==1;$('who').hidden=!many;$('subt').hidden=many;
-  $('subt').textContent=[new Date().toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}),'Uzupełnij wpis',list().length+' pomiarów','','','Historia pomiarów'][tab];
+  $('subt').textContent=[new Date().toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}),'Uzupełnij wpis',list().length+' pomiarów','','','Historia pomiarów','Cel i dane profilu'][tab];
 }
-function show(i){tab=i;for(let n=0;n<6;n++)$('t'+n).hidden=n!==i&&!(n===4&&i===3);
-  $('back').hidden=i!==3;$('gear').hidden=i===3;document.querySelector('nav').hidden=i===3;
+function show(i){tab=i;for(let n=0;n<7;n++)$('t'+n).hidden=n!==i&&!(n===4&&i===3);
+  const sec=i===3||i===6;$('back').hidden=!sec;$('gear').hidden=$('prof').hidden=sec;document.querySelector('nav').hidden=sec;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
   if(S)header();if(i===2)chart();
-  if(i===3&&me()){const a=list();$('cw').value=a.length?a[a.length-1].waga:'';$('ch').value=me().wzrost;$('ca').value=age();$('cs').value=me().plec;counter()}
   scrollTo(0,0)}
 function parseCSV(t){
   t=t.replace(/^\uFEFF/,'');
@@ -216,8 +230,10 @@ function parseCSV(t){
 }
 [[0,'Start','M3 11l9-8 9 8v10H3z'],[1,'Dodaj','M12 5v14M5 12h14'],[2,'Wykres','M5 20V10M12 20V4M19 20v-7'],[5,'Dziennik','M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1']].forEach(([i,n,d])=>{const b=document.createElement('button');b.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;b.ariaLabel=n;b.dataset.i=i;b.onclick=()=>{if(i===1)newEntry();show(i)};document.querySelector('nav').append(b)});
 function newEntry(){clearForm();const a=list();if(a.length)$('waga').value=a[a.length-1].waga}
+$('prof').onclick=()=>show(6);
+$('plist').onclick=e=>{const id=e.target.dataset.p;if(id){cur=id;old='';render()}};
 $('back').onclick=()=>show(0);
-$('t0').onclick=e=>{const g=e.target.closest('[data-go]');if(!g)return openItem(e);const v=g.dataset.go;if(v==='1')newEntry();show(parseInt(v));if(v==='3g')$('goalbox').scrollIntoView()};
+$('t0').onclick=e=>{const t=e.target.closest('[data-info]');if(t){t.closest('section').querySelector('.tip').textContent=t.dataset.info;return}const g=e.target.closest('[data-go]');if(!g)return openItem(e);const v=g.dataset.go;if(v==='1')newEntry();show(parseInt(v));};
 $('hist').onclick=openItem;
 for(const [id,d] of [['minus',-.1],['plus',.1]])$(id).onclick=()=>$('waga').value=Math.max(0,(num($('waga').value)||0)+d).toFixed(+U.dw);
 $('del').onclick=()=>{if(old&&confirm('Usunąć ten pomiar?'))call('del',old,()=>{clearForm();show(5)})};
@@ -225,7 +241,7 @@ $('gear').onclick=()=>show(3);
 $('ranges').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;from=to='';chart()}};
 $('opts').onclick=e=>{const d=e.target.dataset;if(d.m)metric=d.m;else if(d.g)goal=!goal;else return;chart()};
 $('from').onchange=e=>{from=e.target.value;range=-1;chart()};$('to').onchange=e=>{to=e.target.value;range=-1;chart()};
-$('cw').oninput=$('ch').oninput=$('ca').oninput=$('cs').onchange=counter;
+
 document.querySelectorAll('[data-u]').forEach(e=>e.onchange=()=>{U[e.dataset.u]=e.value;saveUI()});
 $('reset').onclick=()=>{U={...UI0};saveUI()};
 $('xls').onclick=()=>{if(!me())return;const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet(table()),'Pomiary');XLSX.writeFile(b,'dziennik-'+today()+'.xlsx')};
@@ -275,6 +291,6 @@ call('load',null,()=>{
   const big={2:'Klatka piersiowa',3:'Biust',9:'Talia',11:'Biodra',12:'Pośladki'};
   S.obw.forEach((k,i)=>{const l=document.createElement('label');l.className=big[i]?'field':'';l.id='l'+i;l.innerHTML=`${k}<input id="o${i}" inputmode="decimal" placeholder="— cm">`;$(big[i]?'main-obw':'obw').append(l)});
   $('metric').innerHTML=[['waga','Waga'],['bmi','BMI'],['fat','Tkanka %']].concat(S.obw.map(k=>[k,k])).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');
-  render();clearForm();if(!S.prof.length){show(3);$('goalbox').scrollIntoView()}
+  render();clearForm();if(!S.prof.length)show(6)
 });
 </script></body></html>
