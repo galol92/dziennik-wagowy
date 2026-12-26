@@ -36,11 +36,11 @@ details[open]>summary{margin-bottom:12px}details[open]>:not(summary){animation:o
 <label class="field">Data<input type="date" id="data"></label><label class="field">Godzina<input type="time" id="czas" step="1"></label><div id="main-obw" style="display:contents"></div><label class="field">Uwaga<input id="uwaga" placeholder="opcjonalnie"></label>
 <section><details><summary>Pozostałe obwody, BMI, tkanka</summary><div class="grid" id="obw"><label>BMI<input id="bmi" inputmode="decimal"></label><label>Tkanka %<input id="tk" inputmode="decimal"></label></div></details></section>
 <button id="save" style="min-height:54px">Zapisz pomiar</button><button class="alt" id="del" hidden>Usuń ten pomiar</button></div>
-<div id="t2" hidden><div class="chips" id="opts"></div><section><div id="val"></div><div id="when"></div><div id="chart"></div><input type="range" id="scrub" min="0" aria-label="Wybierz pomiar"></section><div class="chips" id="ranges"></div><div class="grid"><label>Od<input type="date" id="from"></label><label>Do<input type="date" id="to"></label></div><div id="stats"></div><select id="metric" hidden></select></div>
+<div id="t2" hidden><div class="chips" id="opts"></div><div class="chips" id="extra"></div><section><div id="val"></div><div id="when"></div><div id="chart"></div><div id="legend" class="small" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"></div><input type="range" id="scrub" min="0" aria-label="Wybierz pomiar"></section><div class="chips" id="ranges"></div><div class="grid"><label>Od<input type="date" id="from"></label><label>Do<input type="date" id="to"></label></div><div id="stats"></div><select id="metric" hidden></select></div>
 <div id="t5" hidden><section class="list" id="hist"></section><button class="alt" id="export">Zapisz kopię (CSV)</button></div>
 <div id="t3" hidden><section><h2>Plik Excel z pomiarami</h2><div class="chips"><button id="xls">Pobierz</button><button id="share">Udostępnij</button></div></section>
 <section><h2>Kolory</h2><label class="line">Główny<input type="color" data-u="main"></label><label class="line">Akcent<input type="color" data-u="accent"></label><label class="line">Tło<input type="color" data-u="bg"></label><label class="line">Karty<input type="color" data-u="card"></label></section>
-<section><h2>Wygląd i liczby</h2><label class="line">Czcionka<select data-u="font"><option value="Figtree,system-ui,sans-serif">Figtree</option><option value="Georgia,serif">Szeryfowa</option><option value="system-ui,sans-serif">Systemowa</option></select></label><label class="line">Tryb<select data-u="mode"><option value="light">jasny</option><option value="dark">ciemny</option><option value="sys">jak w systemie</option></select></label><label class="line">Miejsca: waga<select data-u="dw"><option value="1">0,1</option><option value="2">0,12</option></select></label><label class="line">Miejsca: wzrost<select data-u="dh"><option value="1">0,1</option><option value="2">0,12</option></select></label><button class="alt" id="reset">Przywróć domyślne</button></section>
+<section><h2>Wygląd i liczby</h2><label class="line">Czcionka<select data-u="font"><option value="Figtree,system-ui,sans-serif">Figtree</option><option value="Georgia,serif">Szeryfowa</option><option value="system-ui,sans-serif">Systemowa</option></select></label><label class="line">Tryb<select data-u="mode"><option value="light">jasny</option><option value="dark">ciemny</option><option value="sys">jak w systemie</option></select></label><label class="line">Miejsca: waga<select data-u="dw"><option value="1">0,1</option><option value="2">0,12</option></select></label><label class="line">Miejsca: wzrost<select data-u="dh"><option value="1">0,1</option><option value="2">0,12</option></select></label><label class="line">Pas przy ścieżce celu<select data-u="band"><option value="0">brak pasa</option><option value="1">pas ±0,5 kg</option></select></label><button class="alt" id="reset">Przywróć domyślne</button></section>
 <section><h2>Dane</h2><label>Import historii (CSV)<input type="file" id="csv" accept=".csv,text/csv"></label></section></div>
 <div id="t4" hidden></div>
 <div id="t6" hidden><section><h2>Wybrany profil</h2><div id="plist" class="chips" style="flex-wrap:wrap"></div></section><section id="goalbox"><h2>Profil i cel</h2><div id="form"></div><button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
@@ -51,7 +51,8 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>parseFloat(String(s).replace(',','.'));
 const f=(x,d=1)=>isFinite(x)?x.toFixed(d).replace('.',','):'–';
-const UI0={main:'#12302b',accent:'#7fd8c0',bg:'#eef3f1',card:'#ffffff',font:'Figtree,system-ui,sans-serif',mode:'light',dw:'1',dh:'1'};
+const UI0={main:'#12302b',accent:'#7fd8c0',bg:'#eef3f1',card:'#ffffff',font:'Figtree,system-ui,sans-serif',mode:'light',dw:'1',dh:'1',band:'1'};
+let path=false,pace=false;
 let U={...UI0};try{Object.assign(U,JSON.parse(localStorage.getItem('dziennik-ui')))}catch(e){}
 const fw=x=>f(x,+U.dw);
 const day=s=>Date.parse(s+'T00:00:00Z')/864e5;
@@ -143,18 +144,27 @@ let range=0,goal=true,metric='waga',sel=null,from='',to='',pts=[];
 const back=n=>iso(day(today())-n);
 function chips(){
   $('opts').innerHTML=[['waga','Waga'],['bmi','BMI'],['fat','Tkanka']].map(x=>`<button class="alt ${metric===x[0]?'on':''}" data-m="${x[0]}">${x[1]}</button>`).join('')+`<button class="alt ${goal?'on':''}" data-g="1">Cel</button>`;
+  $('extra').innerHTML=`<button class="alt ${path?'on':''}" data-x="path">Ścieżka do celu</button><button class="alt ${pace?'on':''}" data-x="pace">Strefy tempa</button>`;
   $('ranges').innerHTML=[[0,'Wsz.'],[365,'1R'],[182,'6M'],[30,'1M'],[14,'2T']].map(x=>`<button class="alt ${range===x[0]?'on':''}" data-r="${x[0]}">${x[1]}</button>`).join('');
 }
 function chart(){
   chips();if(!me())return;
-  const all=list(),a0=from||(range?back(range):(all[0]||{}).data),a1=to||today();
+  const all=list();let a0=from||(range?back(range):(all[0]||{}).data),p=me(),planned=(path||pace)&&num(p.cel)&&p.termin>today(),a1=to||(planned?p.termin:today());
+  $('legend').innerHTML='';
   const val=m=>metric==='waga'?num(m.waga):metric==='bmi'?bm(m):fat(m);
   pts=all.filter(m=>m.data>=a0&&m.data<=a1);
+  if(!pts.length&&planned&&all.length){pts=all.slice(-1);a0=pts[0].data}
   $('from').value=a0||'';$('to').value=a1;
   if(!pts.length){$('chart').innerHTML='';$('val').textContent='–';$('when').textContent='Brak pomiarów w tym okresie';$('stats').innerHTML='';return}
   const x0=day(a0),x1=Math.max(day(a1),x0+1),span=x1-x0;
   const g=goal&&num(me().cel)?val({waga:me().cel,data:today()}):NaN;
-  const y=pts.map(val),all2=y.concat(isFinite(g)?g:[]),lo=Math.min(...all2)-.5,hi=Math.max(...all2)+.5;
+  const y=pts.map(val),conv=kg=>val({waga:kg,data:today()});
+  const goalKg=num(p.cel),last=all[all.length-1],w0=num(last.waga),st=all.filter(m=>m.data<=p.start).pop()||all[0];
+  const sd=p.start||st.data,plan=path&&goalKg&&p.termin>sd?[[day(sd),num(st.waga)],[day(p.termin),goalKg]]:null;
+  const band=U.band==='1'?0.5:0,loss=goalKg<w0,end=day(p.termin||today()),d0=day(today());
+  const rates=loss?[0,0.5,1,2]:[0,0.25,0.5,1],zones=pace&&goalKg&&Math.abs(goalKg-w0)>0.05&&end>d0;
+  const extra=[];if(plan)plan.forEach(q=>extra.push(conv(q[1]-band),conv(q[1]+band)));if(zones||plan)extra.push(conv(goalKg),conv(w0));
+  const all2=y.concat(isFinite(g)?g:[],extra),lo=Math.min(...all2)-.5,hi=Math.max(...all2)+.5;
   const X=d=>40+(d-x0)/span*290,Y=v=>200-(v-lo)/(hi-lo)*180;
   const unit=metric==='waga'?'kg':metric==='bmi'?'BMI':'%',fm=v=>metric==='waga'?fw(v):f(v);
   let o=`<svg id="plot" viewBox="0 0 340 222" font-size="11" fill="currentColor"><text x="0" y="10">${unit}</text>`;
@@ -162,6 +172,20 @@ function chart(){
   const c=new Date(a0+'T00:00:00Z');
   for(;;){if(span<=16)c.setUTCDate(c.getUTCDate()+1);else if(span<=45)c.setUTCDate(c.getUTCDate()+7);else if(span<=800)c.setUTCMonth(c.getUTCMonth()+1,1);else c.setUTCFullYear(c.getUTCFullYear()+1,0,1);
     const d=c.getTime()/864e5;if(!(d<=x1))break;o+=`<path d="M${X(d)} 20V200" stroke="var(--line)"/>`}
+  const P=a=>a.map(q=>X(q[0])+','+Y(conv(q[1]))).join(' ');
+  o+=`<clipPath id="area"><rect x="40" y="18" width="290" height="184"/></clipPath><g clip-path="url(#area)">`;
+  if(zones){
+    const line=r=>{const need=r?Math.abs(goalKg-w0)/r*7:Infinity;return need<end-d0?[[d0,w0],[d0+need,goalKg],[end,goalKg]]:[[d0,w0],[end,w0+(loss?-1:1)*r*(end-d0)/7]]};
+    const col=['#7fd35a','#1f7a3a','#f5a800'],fmt=v=>String(v).replace('.',',');
+    col.forEach((c,i)=>o+=`<polygon fill="${c}" fill-opacity="0.14" points="${P(line(rates[i]).concat(line(rates[i+1]).reverse()))}"/>`);
+    $('legend').innerHTML=col.map((c,i)=>`<span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};opacity:.35"></i> ${fmt(rates[i])}–${fmt(rates[i+1])} kg/tydz.${i===2?' (za szybko)':''}</span>`).join('');
+  }
+  if(plan){
+    if(band)o+=`<polygon fill="#7fd8c0" fill-opacity="0.25" points="${P(plan.map(q=>[q[0],q[1]+band]).concat(plan.map(q=>[q[0],q[1]-band]).reverse()))}"/>`;
+    o+=`<polyline fill="none" stroke="#b86a00" stroke-width="2" stroke-dasharray="3 4" points="${P(plan)}"/>`;
+  }
+  o+='</g>';
+  if((path||pace)&&!planned)$('legend').insertAdjacentHTML('beforeend','<span>Ustaw w profilu wagę docelową i przyszły termin.</span>');
   if(isFinite(g))o+=`<path d="M40 ${Y(g)}H330" stroke="#b86a00" stroke-width="2" stroke-dasharray="6 5"/><text x="330" y="${Y(g)-5}" text-anchor="end" font-weight="700">Cel ${fm(g)}</text>`;
   o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="3" points="${pts.map((m,i)=>X(day(m.data))+','+Y(y[i])).join(' ')}"/>${pts.length<200?pts.map((m,i)=>`<circle cx="${X(day(m.data))}" cy="${Y(y[i])}" r="2" fill="var(--ink)"/>`).join(''):''}<circle id="dot" r="6" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><text x="40" y="218">${a0}</text><text x="330" y="218" text-anchor="end">${a1}</text></svg>`;
   $('chart').innerHTML=o;
@@ -240,6 +264,7 @@ $('del').onclick=()=>{if(old&&confirm('Usunąć ten pomiar?'))call('del',old,()=
 $('gear').onclick=()=>show(3);
 $('ranges').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;from=to='';chart()}};
 $('opts').onclick=e=>{const d=e.target.dataset;if(d.m)metric=d.m;else if(d.g)goal=!goal;else return;chart()};
+$('extra').onclick=e=>{const k=e.target.dataset.x;if(!k)return;if(k==='path')path=!path;else pace=!pace;if((path||pace)&&range===0&&list().length){range=-1;from=iso(day(list().slice(-1)[0].data)-90);to=''}chart()};
 $('from').onchange=e=>{from=e.target.value;range=-1;chart()};$('to').onchange=e=>{to=e.target.value;range=-1;chart()};
 
 document.querySelectorAll('[data-u]').forEach(e=>e.onchange=()=>{U[e.dataset.u]=e.value;saveUI()});
