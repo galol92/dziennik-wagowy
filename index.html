@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17263a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><title>Dziennik wagi</title><style>
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17263a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="logo.svg"><script src="xlsx.js"></script><title>Dziennik wagi</title><style>
 :root{--bg:#eef1f4;--card:#fff;--ink:#17263a;--mute:#5d6b7c;--tape:#f4c430;--line:#d5dbe3;--blue:#1d5fa7}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
 header{display:flex;gap:8px;padding:12px;background:var(--ink)}header select{flex:1}
@@ -28,8 +28,22 @@ nav{background:#6ec6ff;align-items:center}nav button{font-size:26px;padding:12px
 nav button.add{flex:0 0 72px;height:72px;margin-top:-30px;border-radius:50%;background:var(--mint);font-size:32px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}.chips button{padding:6px 14px}.chips .on{background:var(--mint);border-color:var(--mint);color:var(--ink)}
 summary{padding:8px 0;cursor:pointer}
+</style><style>
+:root{--main:#12302b;--accent:#7fd8c0;--bg:#eef3f1;--card:#fff;--ink:#12302b;--mute:#4f635e;--line:#dde7e3;--font:Figtree,system-ui,sans-serif}
+body{font-family:var(--font);background:var(--bg);color:var(--ink)}
+header{background:var(--bg);color:var(--ink);padding:14px 16px}header b{text-align:left;font-size:26px;order:-1}
+header button{background:var(--card);color:var(--ink);border:0;width:44px;height:44px;border-radius:50%;padding:0}
+section{background:var(--card);border-radius:22px;box-shadow:none}
+input,select,button{font-family:var(--font)}input,select{background:var(--card);color:var(--ink)}
+button{background:var(--main);border-color:var(--main);color:#fff}button.alt{background:var(--card);color:var(--ink)}
+.hero{background:var(--main);color:#fff}.hero .big{font-size:46px}.hero .bar{background:#fff3}.hero .bar i{background:var(--accent)}
+.cols span{color:var(--mute)}.bar i{background:var(--main)}.chips .on{background:var(--accent);border-color:var(--accent);color:#12302b}
+nav{background:var(--card);margin:0 12px 10px;border-radius:32px;border:0;padding:8px}
+nav button{background:none;color:var(--mute);font-size:13px;padding:12px 0;border-radius:24px}nav button.on{background:var(--main);color:#fff;box-shadow:none}
+.hero .ring div{background:var(--main)}.hero .cols span,.hero .mute{color:#b8d8cf}.hero .bar,.hero .bar+p{display:none}
+#plot{touch-action:pan-y;cursor:ew-resize}.big{text-align:center}
 </style></head><body>
-<header><select id="who" aria-label="Profil"></select><b id="title"></b><button id="gear" aria-label="Profil i cel">⚙</button></header>
+<header><select id="who" aria-label="Profil"></select><img src="logo.svg" alt="" width="36" height="36" style="border-radius:10px;order:-2"><b id="title"></b><button id="gear" aria-label="Profil i cel">⚙</button></header>
 <main>
 <div id="t0"></div>
 <div id="t1" hidden><section><h2>Pomiar</h2><div class="grid">
@@ -37,12 +51,16 @@ summary{padding:8px 0;cursor:pointer}
 <label>Waga (kg)<input id="waga" inputmode="decimal"></label><label>Uwaga<input id="uwaga"></label>
 <details><summary>Własne BMI i % tłuszczu (opcjonalnie)</summary><div class="grid"><label>BMI<input id="bmi" inputmode="decimal"></label><label>Tkanka %<input id="tk" inputmode="decimal"></label></div></details><details><summary>Obwody (cm)</summary><div class="grid" id="obw"></div></details>
 <p><button id="save">Zapisz pomiar</button></p></section></div>
-<div id="t2" hidden><section id="stats"></section><section><select id="metric"></select><div id="chart"></div><p id="tip" class="mute">Dotknij punktu, aby zobaczyć wartość.</p><div class="chips" id="opts"></div><div class="chips" id="ranges"></div>
-<details><summary>Ustawienia wykresu</summary><label>Oś X<select id="xs"><option value="d">według daty</option><option value="e">równomiernie</option></select></label><label>Kształt linii<select id="ls"><option value="l">liniowy</option><option value="s">schodkowy</option></select></label></details></section></div>
+<div id="t2" hidden><div class="chips" id="opts"></div><section><div class="big" id="val"></div><div class="mute" id="when"></div><div id="chart"></div><input type="range" id="scrub" min="0" style="width:100%" aria-label="Wybierz pomiar"></section><div class="chips" id="ranges"></div><section class="grid"><label>Od<input type="date" id="from"></label><label>Do<input type="date" id="to"></label></section><section id="stats"></section><select id="metric" hidden></select></div>
 <div id="t4" hidden></div><div id="t5" hidden><section><h2 id="count"></h2><div id="hist"></div></section></div>
 <div id="t3" hidden><section><h2>Profil i cel</h2><div id="form"></div>
 <button id="psave">Zapisz profil</button> <button class="alt" id="pnew">Nowy profil</button></section>
-<section><h2>Ustawienia</h2><label>Profil domyślny<select id="def"></select></label>
+<section><h2>Plik z pomiarami</h2><button id="xls">Pobierz Excel</button> <button class="alt" id="share">Udostępnij (CSV)</button></section>
+<section><h2>Liczniki BMI i tkanki</h2><div class="grid"><label>Waga (kg)<input id="cw" inputmode="decimal"></label><label>Wzrost (cm)<input id="ch" inputmode="decimal"></label></div><p id="cres"></p></section>
+<section><h2>Wygląd</h2><div class="grid"><label>Główny<input type="color" data-u="main"></label><label>Akcent<input type="color" data-u="accent"></label><label>Tło<input type="color" data-u="bg"></label><label>Karty<input type="color" data-u="card"></label>
+<label>Czcionka<select data-u="font"><option value="Figtree,system-ui,sans-serif">Domyślna</option><option value="Georgia,serif">Szeryfowa</option><option value="monospace">Maszynowa</option></select></label><label>Tryb<select data-u="mode"><option value="sys">jak w systemie</option><option value="light">jasny</option><option value="dark">ciemny</option></select></label>
+<label>Miejsca: waga<select data-u="dw"><option value="1">0,1</option><option value="2">0,12</option></select></label><label>Miejsca: wzrost<select data-u="dh"><option value="1">0,1</option><option value="2">0,12</option></select></label></div><button class="alt" id="reset">Przywróć domyślne</button></section>
+<section><h2>Dane</h2><label>Profil domyślny<select id="def"></select></label>
 <label>Import historii (CSV)<input type="file" id="csv" accept=".csv,text/csv"></label>
 <p class="mute">Import trafia do profilu wybranego na górze.</p><p><button id="export">Zapisz kopię (CSV)</button></p><button class="alt" id="pdel">Usuń ten profil</button></section></div>
 </main><nav></nav>
@@ -52,6 +70,9 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>parseFloat(String(s).replace(',','.'));
 const f=(x,d=1)=>isFinite(x)?x.toFixed(d).replace('.',','):'–';
+const UI0={main:'#12302b',accent:'#7fd8c0',bg:'#eef3f1',card:'#ffffff',font:'Figtree,system-ui,sans-serif',mode:'sys',dw:'1',dh:'1'};
+let U={...UI0};try{Object.assign(U,JSON.parse(localStorage.getItem('dziennik-ui')))}catch(e){}
+const fw=x=>f(x,+U.dw);
 const day=s=>Date.parse(s+'T00:00:00Z')/864e5;
 const iso=d=>new Date(d*864e5).toISOString().slice(0,10);
 const today=()=>{const d=new Date();return iso(day(d.getFullYear()+'-01-01')+Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(d.getFullYear(),0,1))/864e5))};
@@ -100,43 +121,62 @@ function home(){
   const last=a[a.length-1],w=num(last.waga),g=num(p.cel),st=a.filter(m=>m.data<=p.start).pop()||a[0],s=num(st.waga);
   const pr=g&&s!==g?Math.max(0,Math.min(100,(s-w)/(s-g)*100)):0;
   const gm=g?bmi(g):NaN,left=p.termin?day(p.termin)-day(today()):NaN;
-  let h=cols([['Na początku',f(s)+' kg'],['Cel',g?f(g)+' kg':'–']])+`<div class="ring" style="background:conic-gradient(var(--blue) ${pr}%,var(--line) 0)"><div><span>Aktualnie</span><b>${f(w)} kg</b><span>Postęp ${f(pr,0)}%</span></div></div><p class="mute">BMI celu: ${f(gm)}</p>`;
+  let h=cols([['Na początku',fw(s)+' kg'],['Cel',g?fw(g)+' kg':'–']])+`<div class="ring" style="background:conic-gradient(var(--blue) ${pr}%,var(--line) 0)"><div><span>Aktualnie</span><b>${fw(w)} kg</b><span>Postęp ${f(pr,0)}%</span></div></div><p class="mute">BMI celu: ${f(gm)}</p>`;
   if(p.termin&&p.start){const t=Math.max(0,Math.min(100,(day(today())-day(p.start))/(day(p.termin)-day(p.start))*100));h+=`<div class="bar"><i style="width:${t}%"></i></div><p>Czas ${f(t,0)}%, ${left>0?left+' dni do końca':'termin minął'}</p>`}
-  h+=cols([['Całkowita zmiana',f(w-s)+' kg'],['Pozostało',g?f(g-w)+' kg':'–']]);
+  h+=cols([['Całkowita zmiana',fw(w-s)+' kg'],['Pozostało',g?fw(g-w)+' kg':'–']]);
   const r=recent(a,90),k=slope(r);
-  let o=card('',h)+card('',cols([['Aktualne BMI',f(bm(last))],['Tkanka tłuszczowa',f(fat(last))+'%']])+cols([['',bmiCat(bm(last))],['Zdrowy zakres',fatR().join('–')+'%']]));
+  let o=card('',h).replace('<section>','<section class="hero">')+card('',cols([['Aktualne BMI',f(bm(last))],['Tkanka tłuszczowa',f(fat(last))+'%']])+cols([['',bmiCat(bm(last))],['Zdrowy zakres',fatR().join('–')+'%']]));
+  if(p.termin&&p.start){const t=Math.max(0,Math.min(100,(day(today())-day(p.start))/(day(p.termin)-day(p.start))*100));o+=card('',cols([['Do końca',(left>0?left:0)+' dni'],['Postęp celu',f(pr,0)+'%']])+`<div class="bar"><i style="width:${t||0}%"></i></div>`)}
   o+=card('Średnia zmiana BMI (90 dni)',cols(per(sl(r,bm))))+card('Średnia zmiana tkanki (90 dni)',cols(per(sl(r,fat))));
   const days=(g-w)/k;
   o+=card('Trend',cols([['Termin celu',esc(p.termin||'–')],['Prognoza',days>0&&days<1500?iso(day(today())+Math.ceil(days)):'–']])+`<p class="mute">Zmiana: ${f(k*7,2)} kg/tydz.</p>`);
   if(g&&left>0){const need=(g-w)/left;o+=card('Oczekiwana zmiana wagi (kg)',cols(per(need))+(Math.abs(need*7)>1?'<p>To ponad 1 kg tygodniowo. Lepiej wybrać późniejszy termin.</p>':''))}
   $('t0').innerHTML=o;
 }
-let range=0,goal=true,trend=false;
+let range=0,goal=true,metric='waga',sel=null,from='',to='',pts=[];
+const back=n=>iso(day(today())-n);
 function chips(){
-  $('ranges').innerHTML=[[0,'WSZ.'],[365,'1R'],[182,'6M'],[30,'1M'],[14,'2T']].map(x=>`<button class="alt ${range===x[0]?'on':''}" data-r="${x[0]}">${x[1]}</button>`).join('');
-  $('opts').innerHTML=`<button class="alt ${goal?'on':''}" data-o="g">CEL</button><button class="alt ${trend?'on':''}" data-o="t">TREND</button>`;
+  $('opts').innerHTML=[['waga','Waga'],['bmi','BMI'],['fat','Tkanka']].map(x=>`<button class="alt ${metric===x[0]?'on':''}" data-m="${x[0]}">${x[1]}</button>`).join('')+`<button class="alt ${goal?'on':''}" data-g="1">Cel</button>`;
+  $('ranges').innerHTML=[[0,'Wsz.'],[365,'1R'],[182,'6M'],[30,'1M'],[14,'2T']].map(x=>`<button class="alt ${range===x[0]?'on':''}" data-r="${x[0]}">${x[1]}</button>`).join('');
 }
 function chart(){
   chips();if(!me())return;
-  const k=$('metric').value,a=range?recent(list(),range):list();
-  const val=m=>k==='waga'?num(m.waga):k==='bmi'?bm(m):k==='fat'?fat(m):num(m[k]);
-  const d=a.filter(m=>isFinite(val(m)));
-  if(!d.length){$('stats').innerHTML='';$('chart').innerHTML='<p>Brak danych w tym okresie.</p>';return}
-  const l=d[d.length-1],ch=fn=>f(fn(l)-fn(d[0]));
-  $('stats').innerHTML='Zmiana dla wybranego okresu'+cols([['Waga',ch(m=>num(m.waga))],['BMI',ch(bm)],['Tkanka %',ch(fat)]]);
-  const x=d.map((m,i)=>$('xs').value==='e'?i:day(m.data)),y=d.map(val),g=goal&&k==='waga'?num(me().cel):NaN;
-  const all=y.concat(g||[]),lo=Math.min(...all)-.5,hi=Math.max(...all)+.5,dx=x[x.length-1]-x[0]||1;
-  const X=v=>40+(v-x[0])/dx*290,Y=v=>230-(v-lo)/(hi-lo)*215;
-  let path='';x.forEach((v,i)=>path+=i?($('ls').value==='s'?`H${X(v)}V${Y(y[i])}`:`L${X(v)} ${Y(y[i])}`):`M${X(v)} ${Y(y[i])}`);
-  let o='<svg viewBox="0 0 340 255" font-size="11" fill="#5d6b7c">';
-  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;o+=`<path d="M40 ${Y(v)}H330" stroke="#d5dbe3"/><text x="0" y="${Y(v)+4}">${f(v)}</text>`}
-  o+=`<path d="${path}L330 230H40Z" fill="#1976c933"/><path d="${path}" fill="none" stroke="#1976c9" stroke-width="2"/>`;
-  if(g)o+=`<path d="M40 ${Y(g)}H330" stroke="#c0262d" stroke-dasharray="5 4"/>`;
-  if(trend&&d.length>1){const t=slope(d.map((m,i)=>({data:m.data,waga:y[i]}))),dd=d.map(m=>day(m.data)),md=dd.reduce((q,v)=>q+v)/d.length,my=y.reduce((q,v)=>q+v)/d.length;
-    if(isFinite(t))o+=`<polyline fill="none" stroke="#e8850c" stroke-width="2" points="${d.map((m,i)=>X(x[i])+','+Y(my+t*(dd[i]-md))).join(' ')}"/>`}
-  d.forEach((m,i)=>o+=`<circle data-t="${m.data}: ${f(y[i])}" cx="${X(x[i])}" cy="${Y(y[i])}" r="3" fill="#fff" stroke="#1976c9"/>`);
-  $('chart').innerHTML=o+`<text x="40" y="250">${d[0].data}</text><text x="330" y="250" text-anchor="end">${l.data}</text></svg>`;
+  const all=list(),a0=from||(range?back(range):(all[0]||{}).data),a1=to||today();
+  const val=m=>metric==='waga'?num(m.waga):metric==='bmi'?bm(m):fat(m);
+  pts=all.filter(m=>m.data>=a0&&m.data<=a1);
+  $('from').value=a0||'';$('to').value=a1;
+  if(!pts.length){$('chart').innerHTML='';$('val').textContent='–';$('when').textContent='Brak pomiarów w tym okresie';$('stats').innerHTML='';return}
+  const x0=day(a0),x1=Math.max(day(a1),x0+1),span=x1-x0;
+  const g=goal&&num(me().cel)?val({waga:me().cel,data:today()}):NaN;
+  const y=pts.map(val),all2=y.concat(isFinite(g)?g:[]),lo=Math.min(...all2)-.5,hi=Math.max(...all2)+.5;
+  const X=d=>40+(d-x0)/span*290,Y=v=>200-(v-lo)/(hi-lo)*180;
+  const unit=metric==='waga'?'kg':metric==='bmi'?'BMI':'%',fm=v=>metric==='waga'?fw(v):f(v);
+  let o=`<svg id="plot" viewBox="0 0 340 222" font-size="11" fill="currentColor"><text x="0" y="10">${unit}</text>`;
+  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;o+=`<path d="M40 ${Y(v)}H330" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${f(v)}</text>`}
+  const c=new Date(a0+'T00:00:00Z');
+  for(;;){if(span<=16)c.setUTCDate(c.getUTCDate()+1);else if(span<=45)c.setUTCDate(c.getUTCDate()+7);else if(span<=800)c.setUTCMonth(c.getUTCMonth()+1,1);else c.setUTCFullYear(c.getUTCFullYear()+1,0,1);
+    const d=c.getTime()/864e5;if(!(d<=x1))break;o+=`<path d="M${X(d)} 20V200" stroke="var(--line)"/>`}
+  if(isFinite(g))o+=`<path d="M40 ${Y(g)}H330" stroke="#b86a00" stroke-width="2" stroke-dasharray="6 5"/><text x="330" y="${Y(g)-5}" text-anchor="end" font-weight="700">Cel ${fm(g)}</text>`;
+  o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${pts.map((m,i)=>X(day(m.data))+','+Y(y[i])).join(' ')}"/><circle id="dot" r="6" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><text x="40" y="218">${a0}</text><text x="330" y="218" text-anchor="end">${a1}</text></svg>`;
+  $('chart').innerHTML=o;
+  const pick=i=>{sel=i;const m=pts[i];$('val').textContent=fm(y[i])+' '+(metric==='bmi'?'BMI':unit);$('when').textContent=m.data;$('dot').setAttribute('cx',X(day(m.data)));$('dot').setAttribute('cy',Y(y[i]));$('scrub').value=i};
+  $('scrub').max=pts.length-1;$('scrub').oninput=e=>pick(+e.target.value);pick(pts.length-1);
+  const move=e=>{const r=$('plot').getBoundingClientRect(),px=(e.clientX-r.left)/r.width*340;let b=0;pts.forEach((m,i)=>{if(Math.abs(X(day(m.data))-px)<Math.abs(X(day(pts[b].data))-px))b=i});pick(b)};
+  $('plot').onpointerdown=move;$('plot').onpointermove=e=>{if(e.buttons||e.pointerType==='touch')move(e)};
+  $('stats').innerHTML=cols([['Najniższa',fm(Math.min(...y))],['Najwyższa',fm(Math.max(...y))],['Zmiana',fm(y[y.length-1]-y[0])]]);
 }
+function counter(){
+  if(!me())return;const w=num($('cw').value),h=num($('ch').value),b=w/(h/100)**2;
+  $('cres').textContent=isFinite(b)?`BMI ${f(b)}, tkanka ok. ${f(1.2*b+.23*age()-(me().plec==='K'?5.4:16.2))}% (waga ${fw(w)} kg, wzrost ${f(h,+U.dh)} cm)`:'';
+}
+function look(){
+  const dark=U.mode==='dark'||(U.mode==='sys'&&matchMedia('(prefers-color-scheme: dark)').matches),r=document.documentElement.style;
+  const v={'--main':U.main,'--accent':U.accent,'--font':U.font,'--bg':dark?'#0d1917':U.bg,'--card':dark?'#18302b':U.card,'--ink':dark?'#eef3f1':'#12302b','--mute':dark?'#a9bdb7':'#4f635e','--line':dark?'#2c4842':'#dde7e3'};
+  for(const k in v)r.setProperty(k,v[k]);
+  document.querySelectorAll('[data-u]').forEach(e=>e.value=U[e.dataset.u]);
+}
+function saveUI(){try{localStorage.setItem('dziennik-ui',JSON.stringify(U))}catch(e){}look();if(S){const t=tab;render();show(t)}}
+const table=()=>[['Data','Czas','Waga (kg)','Uwaga',...OBW,'BMI','Tkanka (%)']].concat(list().map(m=>[m.data,m.czas,num(m.waga),m.uwaga,...OBW.map(k=>m[k]?num(m[k]):''),+bm(m).toFixed(2),+fat(m).toFixed(2)]));
 function tools(){
   const p=me(),a=list();
   if(!p||!a.length){$('t4').innerHTML=card('Narzędzia','Najpierw dodaj profil i pomiar.');return}
@@ -163,7 +203,7 @@ function render(){
   fresh=false;home();profileForm();chart();tools();
   $('count').textContent=list().length+' pomiarów';
   const a=list().reverse();
-  $('hist').innerHTML=a.map((m,i)=>`<div class="row"><span>${esc(m.data)}<br><span class="mute">${esc(m.uwaga)}</span></span><b>${f(num(m.waga))} kg<br><small>${a[i+1]?(d=>(d>0?'▲ +':d<0?'▼ ':'')+f(d))(num(m.waga)-num(a[i+1].waga)):''}</small></b><span><button class="alt" data-e="${i}">Edytuj</button> <button class="alt" data-d="${i}">Usuń</button></span></div>`).join('')||'Brak wpisów.';
+  $('hist').innerHTML=a.map((m,i)=>`<div class="row"><span>${esc(m.data)}<br><span class="mute">${esc(m.uwaga)}</span></span><b>${fw(num(m.waga))} kg<br><small>${a[i+1]?(d=>(d>0?'▲ +':d<0?'▼ ':'')+f(d))(num(m.waga)-num(a[i+1].waga)):''}</small></b><span><button class="alt" data-e="${i}">Edytuj</button> <button class="alt" data-d="${i}">Usuń</button></span></div>`).join('')||'Brak wpisów.';
   $('hist').onclick=e=>{
     const b=e.target.dataset,m=a[b.e??b.d];if(!m)return;
     const key=[m.profil,m.data,m.czas].join('|');
@@ -178,8 +218,9 @@ function clearForm(m){
   $('bmi').value=m&&m.bmi||'';$('tk').value=m&&m.tk||'';
   S.obw.forEach((k,i)=>$('o'+i).value=m?m[k]||'':'');
 }
-function show(i){tab=i;for(let n=0;n<6;n++)$('t'+n).hidden=n!==i;
-  $('title').textContent=['Ogólne','Nowa waga','Wykres','Profil i cel','Narzędzia','Dziennik'][i];
+function show(i){tab=i;for(let n=0;n<6;n++)$('t'+n).hidden=n!==i&&!(n===4&&i===3);
+  if(i===2)chart();if(i===3&&me()){const a=list();if(a.length){$('cw').value=a[a.length-1].waga;$('ch').value=me().wzrost;counter()}}
+  $('title').textContent=['Dzień dobry','Nowy pomiar','Wykres','Ustawienia','Narzędzia','Dziennik'][i];
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));scrollTo(0,0)}
 function parseCSV(t){
   t=t.replace(/^\uFEFF/,'');
@@ -198,14 +239,20 @@ function parseCSV(t){
     S.obw.forEach(k=>o[k]=get(r,k).replace(',','.'));return o;
   }).filter(o=>/^\d{4}-\d\d-\d\d$/.test(o.data)&&o.waga>0);
 }
-[[0,'⌂','Start'],[4,'⚒','Narzędzia'],[1,'✎','Dodaj'],[2,'📈','Wykres'],[5,'☰','Dziennik']].forEach(([i,c,n])=>{const b=document.createElement('button');b.textContent=c;b.dataset.i=i;b.ariaLabel=n;if(i===1)b.className='add';b.onclick=()=>{if(i===1)clearForm();show(i)};document.querySelector('nav').append(b)});
+[[0,'Start'],[1,'Dodaj'],[2,'Wykres'],[5,'Dziennik']].forEach(([i,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.i=i;b.onclick=()=>{if(i===1)clearForm();show(i)};document.querySelector('nav').append(b)});
 $('gear').onclick=()=>show(3);
-$('ranges').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;chart()}};
-$('opts').onclick=e=>{const o=e.target.dataset.o;if(o){o==='g'?goal=!goal:trend=!trend;chart()}};
-$('chart').onclick=e=>{if(e.target.dataset.t)$('tip').textContent=e.target.dataset.t};
-$('xs').onchange=$('ls').onchange=chart;
+$('ranges').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;from=to='';chart()}};
+$('opts').onclick=e=>{const d=e.target.dataset;if(d.m)metric=d.m;else if(d.g)goal=!goal;else return;chart()};
+$('from').onchange=e=>{from=e.target.value;range=-1;chart()};$('to').onchange=e=>{to=e.target.value;range=-1;chart()};
+$('cw').oninput=$('ch').oninput=counter;
+document.querySelectorAll('[data-u]').forEach(e=>e.onchange=()=>{U[e.dataset.u]=e.value;saveUI()});
+$('reset').onclick=()=>{U={...UI0};saveUI()};
+$('xls').onclick=()=>{if(!me())return;const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet(table()),'Pomiary');XLSX.writeFile(b,'dziennik-'+today()+'.xlsx')};
+$('share').onclick=()=>{if(!me())return;const file=new File(['\ufeff'+table().map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n')],'dziennik-'+today()+'.csv',{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else alert('Ten telefon nie pozwala udostępnić pliku stąd. Pobierz plik i wyślij go z folderu Pobrane.')};
+look();
 $('who').onchange=e=>{cur=e.target.value;old='';render()};
-$('metric').onchange=chart;
+
 $('def').onchange=e=>call('default',e.target.value);
 $('pnew').onclick=()=>{fresh=true;profileForm()};
 $('psave').onclick=()=>{
